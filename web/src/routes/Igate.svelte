@@ -4,6 +4,7 @@
   import { api } from '../lib/api.js';
   import { toasts } from '../lib/stores.js';
   import PageHeader from '../components/PageHeader.svelte';
+  import IgateConnectionDetails from '../components/IgateConnectionDetails.svelte';
   import FormField from '../components/FormField.svelte';
   import DataTable from '../components/DataTable.svelte';
   import Modal from '../components/Modal.svelte';
@@ -628,7 +629,7 @@
   // honest. Polled every 10s so the operator sees reconnects without a
   // page reload.
   let igateStatus = $state(
-    /** @type {null | {connected:boolean, last_connected?:string, server?:string, rf_to_is_gated?:number, rf_to_is_dropped?:number, is_to_rf_gated?:number, packets_filtered?:number}} */ (
+    /** @type {null | {connected:boolean, last_connected?:string, server?:string, server_name?:string, remote_addr?:string, rf_to_is_gated?:number, rf_to_is_dropped?:number, is_to_rf_gated?:number, packets_filtered?:number}} */ (
       null
     )
   );
@@ -662,24 +663,14 @@
     if (!igateStatus) return 'default';
     return igateStatus.connected ? 'success' : 'danger';
   });
-  const statusDetail = $derived.by(() => {
-    if (!igateStatus) return '';
-    const parts = [];
-    if (igateStatus.server) parts.push(igateStatus.server);
-    if (igateStatus.last_connected && !igateStatus.last_connected.startsWith('0001-')) {
-      parts.push(`since ${new Date(igateStatus.last_connected).toLocaleString()}`);
-    }
-    return parts.join(' · ');
-  });
+
 </script>
 
 <PageHeader title="iGate" subtitle="Internet gateway configuration" />
 
 <div class="status-row" data-testid="igate-status">
   <Badge variant={statusVariant}>{statusLabel}</Badge>
-  {#if statusDetail}
-    <span class="status-detail">{statusDetail}</span>
-  {/if}
+  <IgateConnectionDetails status={igateStatus} />
 </div>
 
 {#if igateStatus}
@@ -978,13 +969,11 @@
 <style>
   .status-row {
     display: flex;
-    align-items: center;
+    align-items: flex-start;
+    flex-wrap: wrap;
     gap: 10px;
     margin: 8px 0 16px;
     font-size: 12px;
-    color: var(--text-secondary);
-  }
-  .status-row .status-detail {
     color: var(--text-secondary);
   }
   .counter-row {

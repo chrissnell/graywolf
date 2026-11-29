@@ -27,8 +27,12 @@ type StatusDTO struct {
 type StatusIgateDTO struct {
 	// Connected is true while an APRS-IS session is established.
 	Connected bool `json:"connected"`
-	// Server is the APRS-IS host:port currently in use (or last attempted).
+	// Server is the configured APRS-IS host:port, which may be a DNS pool.
 	Server string `json:"server"`
+	// ServerName is the advertised identifier from the current verified APRS-IS login, omitted when unknown or disconnected.
+	ServerName string `json:"server_name,omitempty"`
+	// RemoteAddr is the current connected peer IP:port, omitted when disconnected.
+	RemoteAddr string `json:"remote_addr,omitempty"`
 	// Callsign is the login callsign-SSID presented to APRS-IS.
 	Callsign string `json:"callsign"`
 	// SimulationMode is true when RF->IS uploads are suppressed for testing.
@@ -188,6 +192,8 @@ func newStatusIgateDTO(s igate.Status) *StatusIgateDTO {
 	return &StatusIgateDTO{
 		Connected:      s.Connected,
 		Server:         s.Server,
+		ServerName:     s.ServerName,
+		RemoteAddr:     s.RemoteAddr,
 		Callsign:       s.Callsign,
 		SimulationMode: s.SimulationMode,
 		LastConnected:  s.LastConnected,
