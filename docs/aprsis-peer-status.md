@@ -26,5 +26,14 @@ absence and use the configured address as a labeled fallback. Display untrusted
 server-provided identifiers as text. Authentication and routing policies are
 unchanged. CI covers parsing, absent/invalid identifiers, rejected login, active
 peer address, disconnect/shutdown, reconnect replacement and HTTP serialization.
-Installed-station validation with an APRS-IS pool remains required before upstream
-submission; local tests use in-process mock servers and request no radio traffic.
+The iGate page displays the advertised server name prominently above explicitly
+labeled Configured and Peer addresses and the current connection time. Missing
+optional fields are omitted, leaving the configured address as a useful fallback.
+Disconnected sessions show only the configured address; failed status requests
+clear the entire peer detail. Text interpolation escapes all displayed values,
+and long names or IPv6 addresses wrap without a fixed card height.
+
+The operator confirmed that the c.14 API fields display correctly in PacketRover
+on an installed station. Graywolf UI and real-session disconnect/reconnect
+acceptance remain pending before upstream submission. Local tests use in-process
+mock servers and request no radio traffic.
