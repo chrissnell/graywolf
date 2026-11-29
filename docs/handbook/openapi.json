@@ -10997,6 +10997,9 @@
                 "packets_filtered": {
                     "type": "integer"
                 },
+                "remote_addr": {
+                    "type": "string"
+                },
                 "rf_to_is_dropped": {
                     "type": "integer"
                 },
@@ -11004,6 +11007,9 @@
                     "type": "integer"
                 },
                 "server": {
+                    "type": "string"
+                },
+                "server_name": {
                     "type": "string"
                 },
                 "simulation_mode": {
@@ -11667,6 +11673,10 @@
                     "description": "Filtered is the cumulative count of packets dropped by the filter engine.",
                     "type": "integer"
                 },
+                "remote_addr": {
+                    "description": "RemoteAddr is the current connected peer IP:port, omitted when disconnected.",
+                    "type": "string"
+                },
                 "rf_to_is_dropped": {
                     "description": "DroppedOffline is the cumulative count of RF packets dropped because the IS session was offline.",
                     "type": "integer"
@@ -11676,7 +11686,11 @@
                     "type": "integer"
                 },
                 "server": {
-                    "description": "Server is the APRS-IS host:port currently in use (or last attempted).",
+                    "description": "Server is the configured APRS-IS host:port, which may be a DNS pool.",
+                    "type": "string"
+                },
+                "server_name": {
+                    "description": "ServerName is the advertised identifier from the current verified APRS-IS login, omitted when unknown or disconnected.",
                     "type": "string"
                 },
                 "simulation_mode": {

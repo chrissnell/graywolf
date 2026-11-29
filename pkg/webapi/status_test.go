@@ -39,6 +39,8 @@ func TestStatusDTO_WireShape_WithIgate(t *testing.T) {
 	ig := igate.Status{
 		Connected:      true,
 		Server:         "rotate.aprs2.net:14580",
+		ServerName:     "T2EXAMPLE",
+		RemoteAddr:     "203.0.113.5:14580",
 		Callsign:       "W1ABC-1",
 		SimulationMode: false,
 		LastConnected:  lastConn,

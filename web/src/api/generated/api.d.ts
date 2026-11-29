@@ -3570,9 +3570,11 @@ export interface components {
             is_to_rf_gated?: number;
             last_connected?: string;
             packets_filtered?: number;
+            remote_addr?: string;
             rf_to_is_dropped?: number;
             rf_to_is_gated?: number;
             server?: string;
+            server_name?: string;
             simulation_mode?: boolean;
         };
         "modembridge.AvailableDevice": {
@@ -3840,12 +3842,16 @@ export interface components {
             last_connected?: string;
             /** @description Filtered is the cumulative count of packets dropped by the filter engine. */
             packets_filtered?: number;
+            /** @description RemoteAddr is the current connected peer IP:port, omitted when disconnected. */
+            remote_addr?: string;
             /** @description DroppedOffline is the cumulative count of RF packets dropped because the IS session was offline. */
             rf_to_is_dropped?: number;
             /** @description Gated is the cumulative count of RF packets forwarded to APRS-IS. */
             rf_to_is_gated?: number;
-            /** @description Server is the APRS-IS host:port currently in use (or last attempted). */
+            /** @description Server is the configured APRS-IS host:port, which may be a DNS pool. */
             server?: string;
+            /** @description ServerName is the advertised identifier from the current verified APRS-IS login, omitted when unknown or disconnected. */
+            server_name?: string;
             /** @description SimulationMode is true when RF->IS uploads are suppressed for testing. */
             simulation_mode?: boolean;
         };

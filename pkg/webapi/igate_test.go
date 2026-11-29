@@ -60,7 +60,7 @@ func TestGetIgateStatus_EnabledClosureReturnsSnapshot_200(t *testing.T) {
 	RegisterIgate(srv, mux,
 		func(bool) error { return nil },
 		func() *igate.Status {
-			return &igate.Status{Connected: true, Server: "test:14580"}
+			return &igate.Status{Connected: true, Server: "test:14580", ServerName: "T2EXAMPLE", RemoteAddr: "[2001:db8::1]:14580"}
 		},
 	)
 
@@ -75,7 +75,7 @@ func TestGetIgateStatus_EnabledClosureReturnsSnapshot_200(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
 		t.Fatalf("unmarshal status body: %v", err)
 	}
-	if !got.Connected || got.Server != "test:14580" {
+	if !got.Connected || got.Server != "test:14580" || got.ServerName != "T2EXAMPLE" || got.RemoteAddr != "[2001:db8::1]:14580" {
 		t.Fatalf("status body did not round-trip the snapshot: %+v", got)
 	}
 }

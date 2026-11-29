@@ -56,11 +56,11 @@ type client struct {
 
 	// handlers are invoked from the read loop.
 	onLine      func(line string)
-	onConnected func()
+	onConnected func(serverName, remoteAddr string)
 	onLost      func()
 }
 
-func newClient(cfg Config, stationCallsign string, logger *slog.Logger, onLine func(string), onConnected, onLost func()) *client {
+func newClient(cfg Config, stationCallsign string, logger *slog.Logger, onLine func(string), onConnected func(string, string), onLost func()) *client {
 	return &client{
 		cfg:             cfg,
 		stationCallsign: stationCallsign,
@@ -104,6 +104,9 @@ func (c *client) run(ctx context.Context) error {
 			c.conn = nil
 		}
 		c.mu.Unlock()
+		if c.onLost != nil {
+			c.onLost()
+		}
 	}()
 
 	// Login handshake. Per D4 the passcode is an implementation detail
@@ -124,14 +127,15 @@ func (c *client) run(ctx context.Context) error {
 	// "unverified" response is a hard reject. Read lines up to a short
 	// deadline.
 	reader := bufio.NewReader(conn)
-	if err := awaitLogin(reader, c.stationCallsign, pass); err != nil {
+	serverName, err := awaitLogin(reader, c.stationCallsign, pass)
+	if err != nil {
 		return fmt.Errorf("login: %w", err)
 	}
 	c.mu.Lock()
 	c.last = time.Now()
 	c.mu.Unlock()
 	if c.onConnected != nil {
-		c.onConnected()
+		c.onConnected(serverName, conn.RemoteAddr().String())
 	}
 
 	// Spawn the keepalive watchdog and a context watcher that closes
@@ -159,9 +163,6 @@ func (c *client) run(ctx context.Context) error {
 		_ = conn.SetReadDeadline(time.Now().Add(idleKeepalive + keepaliveTimeout + 10*time.Second))
 		line, err := reader.ReadString('\n')
 		if err != nil {
-			if c.onLost != nil {
-				c.onLost()
-			}
 			if errors.Is(err, io.EOF) {
 				return errors.New("aprs-is connection closed by server")
 			}
@@ -179,9 +180,6 @@ func (c *client) run(ctx context.Context) error {
 			// "logresp ... unverified" *after* login succeeded, treat
 			// it as a partial auth drop and force reconnect.
 			if isUnverifiedLogResp(trimmed, c.stationCallsign) {
-				if c.onLost != nil {
-					c.onLost()
-				}
 				return errors.New("aprs-is partial auth drop: server re-sent unverified logresp")
 			}
 			continue
@@ -274,28 +272,53 @@ func buildLogin(call, pass, name, vers, filter string) string {
 // awaitLogin reads server lines until a logresp is seen or a short
 // deadline expires. Returns an error if the server reports unverified
 // while a non-"-1" passcode was configured (transmit would be refused).
-func awaitLogin(r *bufio.Reader, call, pass string) error {
+func awaitLogin(r *bufio.Reader, call, pass string) (string, error) {
 	deadline := time.Now().Add(15 * time.Second)
 	for time.Now().Before(deadline) {
 		line, err := r.ReadString('\n')
 		if err != nil {
-			return err
+			return "", err
 		}
 		line = strings.TrimRight(line, "\r\n")
 		if !strings.HasPrefix(line, "#") {
 			// Premature data line; treat as success, servers often
 			// start streaming before a formal logresp.
-			return nil
+			return "", nil
 		}
 		lower := strings.ToLower(line)
 		if strings.Contains(lower, "logresp") {
 			if strings.Contains(lower, "unverified") && pass != "" && pass != "-1" {
-				return errors.New("server reported unverified login")
+				return "", errors.New("server reported unverified login")
 			}
-			return nil
+			return advertisedServerName(line), nil
 		}
 	}
-	return errors.New("timeout waiting for logresp")
+	return "", errors.New("timeout waiting for logresp")
+}
+
+// advertisedServerName keeps only the bounded identifier in a verified login
+// response. Banners and arbitrary server comments are not server identities.
+func advertisedServerName(line string) string {
+	fields := strings.Fields(line)
+	if len(fields) < 6 || fields[0] != "#" || !strings.EqualFold(fields[1], "logresp") || !strings.EqualFold(strings.TrimSuffix(fields[3], ","), "verified") {
+		return ""
+	}
+	for i := 4; i+1 < len(fields); i++ {
+		if !strings.EqualFold(fields[i], "server") {
+			continue
+		}
+		name := strings.TrimSuffix(fields[i+1], ",")
+		if len(name) == 0 || len(name) > 128 {
+			return ""
+		}
+		for _, r := range name {
+			if !(r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || r == '-' || r == '_' || r == '.' || r == ':') {
+				return ""
+			}
+		}
+		return name
+	}
+	return ""
 }
 
 // isUnverifiedLogResp flags a post-login "logresp" comment from the

@@ -173,6 +173,8 @@ type Config struct {
 type Status struct {
 	Connected      bool      `json:"connected"`
 	Server         string    `json:"server"`
+	ServerName     string    `json:"server_name,omitempty"`
+	RemoteAddr     string    `json:"remote_addr,omitempty"`
 	Callsign       string    `json:"callsign"`
 	SimulationMode bool      `json:"simulation_mode"`
 	LastConnected  time.Time `json:"last_connected,omitempty"`
@@ -201,6 +203,8 @@ type Igate struct {
 	mu            sync.Mutex
 	connected     bool
 	lastConnected time.Time
+	serverName    string
+	remoteAddr    string
 	simulation    atomic.Bool
 
 	// txChannel mirrors cfg.TxChannel but is mutable at runtime via
@@ -433,7 +437,7 @@ func (ig *Igate) supervise(ctx context.Context) {
 		ig.stationCallsign,
 		ig.logger,
 		ig.handleISLine,
-		func() { bo.Reset(); ig.onConnected() },
+		func(serverName, remoteAddr string) { bo.Reset(); ig.onConnected(serverName, remoteAddr) },
 		ig.onLost,
 	)
 	for {
@@ -456,18 +460,20 @@ func (ig *Igate) supervise(ctx context.Context) {
 	}
 }
 
-func (ig *Igate) onConnected() {
+func (ig *Igate) onConnected(serverName, remoteAddr string) {
 	ig.mu.Lock()
 	ig.connected = true
+	ig.serverName, ig.remoteAddr = serverName, remoteAddr
 	ig.lastConnected = ig.cfg.now()
 	ig.mu.Unlock()
 	ig.mConnectedGauge.Set(1)
-	ig.logger.Info("aprs-is connected", "server", ig.cfg.Server, "callsign", ig.stationCallsign)
+	ig.logger.Info("aprs-is connected", "server", ig.cfg.Server, "server_name", serverName, "remote_addr", remoteAddr, "callsign", ig.stationCallsign)
 }
 
 func (ig *Igate) onLost() {
 	ig.mu.Lock()
 	ig.connected = false
+	ig.serverName, ig.remoteAddr = "", ""
 	ig.mu.Unlock()
 	ig.mConnectedGauge.Set(0)
 }
@@ -894,6 +900,8 @@ func (ig *Igate) Status() Status {
 	return Status{
 		Connected:      ig.connected,
 		Server:         ig.cfg.Server,
+		ServerName:     ig.serverName,
+		RemoteAddr:     ig.remoteAddr,
 		Callsign:       ig.stationCallsign,
 		SimulationMode: ig.simulation.Load(),
 		LastConnected:  ig.lastConnected,
