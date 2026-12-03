@@ -35,8 +35,9 @@
   import { fixedPointsStore } from '../lib/map/fixed-points-store.svelte.js';
   import FixedPointDialog from '../lib/map/fixed-point-dialog.svelte';
   import { renderStationPopupHTML } from '../lib/map/popup.js';
+  import { boundsAroundMiles, MIN_VIEW_RADIUS_MILES, MAX_VIEW_RADIUS_MILES } from '../lib/map/view-radius-core.js';
   import { unitsState } from '../lib/settings/units-store.svelte.js';
-  import { mapState, MY_POSITION_ZOOM } from '../lib/map/map-store.svelte.js';
+  import { mapState, MY_POSITION_ZOOM, WORLD_CENTER, WORLD_ZOOM } from '../lib/map/map-store.svelte.js';
   import {
     LAYER_TOGGLES_KEY,
     parseLayerToggles,
@@ -1180,6 +1181,47 @@
     return true;
   }
 
+  function fitDefaultRadius(lat, lon) {
+    const b = boundsAroundMiles(lat, lon, mapState.defaultViewRadiusMiles);
+    mapRef.fitBounds([[b.west, b.south], [b.east, b.north]], { duration: 600 });
+  }
+
+  function recenterOnMyStation() {
+    const my = dataStore.myPosition;
+    if (!mapRef) return;
+    if (!my) {
+      toasts.error("Your station's position isn't available yet.");
+      return;
+    }
+    didAutoFit = true;
+    // No `zoom` option -- pan only, preserving the operator's current
+    // manual zoom level.
+    mapRef.easeTo({ center: [my.lon, my.lat], duration: 600 });
+  }
+
+  // Falls back to the world view when no position is available yet
+  // (fresh install, no GPS fix) -- unlike "Center on my station", which
+  // errors instead, since this button means "show something sensible"
+  // rather than "show ME specifically."
+  function resetToDefaultView() {
+    if (!mapRef) return;
+    didAutoFit = true;
+    const my = dataStore.myPosition;
+    if (my) {
+      fitDefaultRadius(my.lat, my.lon);
+    } else {
+      mapRef.easeTo({ center: [WORLD_CENTER[1], WORLD_CENTER[0]], zoom: WORLD_ZOOM, duration: 600 });
+    }
+  }
+
+  function onDefaultViewRadiusChange(e) {
+    mapState.defaultViewRadiusMiles = e.currentTarget.value;
+    if (!mapRef) return;
+    didAutoFit = true;
+    const c = mapRef.getCenter();
+    fitDefaultRadius(c.lat, c.lng);
+  }
+
   // ---- Status bar derivations ----
   let stationCount = $derived(dataStore.stations.size);
   let rfStationCount = $derived.by(() => {
@@ -1406,6 +1448,18 @@
           <option value={opt.value}>{opt.label}</option>
         {/each}
       </select>
+
+      <label class="timerange-label" for="map-default-view-radius">Default view radius (miles)</label>
+      <input
+        id="map-default-view-radius"
+        type="number"
+        class="map-view-radius-input"
+        min={MIN_VIEW_RADIUS_MILES}
+        max={MAX_VIEW_RADIUS_MILES}
+        step="5"
+        value={mapState.defaultViewRadiusMiles}
+        onchange={onDefaultViewRadiusChange}
+      />
     </section>
 
     <!-- Weather: fronts + radar overlays and their controls. (The surface-obs
@@ -1545,6 +1599,36 @@
     </aside>
   {/if}
 
+  <!-- Manual recenter controls (top-right, stacked directly under
+       MapLibre's NavigationControl compass/zoom in the same corner). -->
+  <div class="map-recenter-controls">
+    <button
+      type="button"
+      class="map-recenter-btn"
+      onclick={resetToDefaultView}
+      aria-label="Reset to default view"
+      title="Reset to default view"
+    >
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="m3 9 9-7 9 7" />
+        <path d="M4 10v10a1 1 0 0 0 1 1h4v-6h6v6h4a1 1 0 0 0 1-1V10" />
+      </svg>
+    </button>
+    <button
+      type="button"
+      class="map-recenter-btn"
+      onclick={recenterOnMyStation}
+      aria-label="Center on my station"
+      title="Center on my station"
+    >
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="12" cy="12" r="3" />
+        <path d="M12 2v3" /><path d="M12 19v3" />
+        <path d="M2 12h3" /><path d="M19 12h3" />
+      </svg>
+    </button>
+  </div>
+
   <!-- Coord + zoom display (bottom-right). Zoom is always visible;
        coords/grid only appear while the cursor is over the map. -->
   {#if zoomLevel !== null || coordText}
@@ -1642,6 +1726,45 @@
   }
   .map-fab:hover {
     color: var(--color-text);
+  }
+
+  .map-recenter-controls {
+    position: absolute;
+    top: 106px;
+    right: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    z-index: 60;
+  }
+  .map-recenter-btn {
+    width: 30px;
+    height: 30px;
+    border-radius: 4px;
+    background: var(--map-overlay-bg);
+    -webkit-backdrop-filter: blur(var(--map-overlay-blur, 0));
+    backdrop-filter: blur(var(--map-overlay-blur, 0));
+    color: var(--map-overlay-fg);
+    border: 1px solid var(--map-overlay-border);
+    box-shadow: var(--map-overlay-shadow);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+  }
+  .map-recenter-btn:hover {
+    color: var(--color-text);
+  }
+  .map-view-radius-input {
+    width: 100%;
+    background: var(--color-surface);
+    color: var(--color-text);
+    border: 1px solid var(--color-border);
+    border-radius: 4px;
+    font-family: var(--font-mono);
+    font-size: 13px;
+    padding: 6px 8px;
   }
 
   /* Desktop layer card (top-left, perma-visible — matches the legacy
