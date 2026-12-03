@@ -7659,6 +7659,114 @@
                 }
             }
         },
+        "/storage/backup": {
+            "get": {
+                "security": [
+                    {
+                        "CookieAuth": []
+                    }
+                ],
+                "description": "Creates a hot SQLite snapshot of graywolf.db (and optionally\ngraywolf-history.db when include_history=true) and streams a\nzip archive containing manifest.json and the database file(s).",
+                "produces": [
+                    "application/zip"
+                ],
+                "tags": [
+                    "storage"
+                ],
+                "summary": "Export configuration and optional history database backup",
+                "operationId": "exportStorageBackup",
+                "parameters": [
+                    {
+                        "type": "boolean",
+                        "description": "Include graywolf-history.db",
+                        "name": "include_history",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "file"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/webtypes.ErrorResponse"
+                        }
+                    },
+                    "501": {
+                        "description": "Not Implemented",
+                        "schema": {
+                            "$ref": "#/definitions/webtypes.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/storage/restore": {
+            "post": {
+                "security": [
+                    {
+                        "CookieAuth": []
+                    }
+                ],
+                "description": "Accepts a Graywolf backup .zip archive or a raw graywolf.db\nSQLite file, validates integrity and schema compatibility,\nstages the database(s) for atomic replacement, and triggers\nan in-process restart when wired.",
+                "consumes": [
+                    "multipart/form-data"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "storage"
+                ],
+                "summary": "Restore configuration and optional history database from backup",
+                "operationId": "restoreStorageBackup",
+                "parameters": [
+                    {
+                        "type": "file",
+                        "description": "Backup .zip or graywolf.db file",
+                        "name": "file",
+                        "in": "formData",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/dto.StorageRestoreResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/webtypes.ErrorResponse"
+                        }
+                    },
+                    "413": {
+                        "description": "Request Entity Too Large",
+                        "schema": {
+                            "$ref": "#/definitions/webtypes.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/webtypes.ErrorResponse"
+                        }
+                    },
+                    "501": {
+                        "description": "Not Implemented",
+                        "schema": {
+                            "$ref": "#/definitions/webtypes.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/storage/usage": {
             "get": {
                 "security": [
@@ -11257,6 +11365,26 @@
                     "items": {
                         "type": "string"
                     }
+                }
+            }
+        },
+        "dto.StorageRestoreResponse": {
+            "type": "object",
+            "properties": {
+                "config_restored": {
+                    "type": "boolean"
+                },
+                "history_restored": {
+                    "type": "boolean"
+                },
+                "message": {
+                    "type": "string"
+                },
+                "restarting": {
+                    "type": "boolean"
+                },
+                "staged": {
+                    "type": "boolean"
                 }
             }
         },

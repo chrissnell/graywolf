@@ -1887,6 +1887,51 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/storage/backup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export configuration and optional history database backup
+         * @description Creates a hot SQLite snapshot of graywolf.db (and optionally
+         *     graywolf-history.db when include_history=true) and streams a
+         *     zip archive containing manifest.json and the database file(s).
+         */
+        get: operations["exportStorageBackup"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/storage/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Restore configuration and optional history database from backup
+         * @description Accepts a Graywolf backup .zip archive or a raw graywolf.db
+         *     SQLite file, validates integrity and schema compatibility,
+         *     stages the database(s) for atomic replacement, and triggers
+         *     an in-process restart when wired.
+         */
+        post: operations["restoreStorageBackup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/storage/usage": {
         parameters: {
             query?: never;
@@ -3417,6 +3462,13 @@ export interface components {
         "dto.StationConfigResponse": {
             callsign?: string;
             disabled?: string[];
+        };
+        "dto.StorageRestoreResponse": {
+            config_restored?: boolean;
+            history_restored?: boolean;
+            message?: string;
+            restarting?: boolean;
+            staged?: boolean;
         };
         "dto.StorageUsageLocation": {
             /**
@@ -10800,6 +10852,113 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["webapi.StatusDTO"];
+                };
+            };
+        };
+    };
+    exportStorageBackup: {
+        parameters: {
+            query?: {
+                /** @description Include graywolf-history.db */
+                include_history?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/zip": string;
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/zip": components["schemas"]["webtypes.ErrorResponse"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/zip": components["schemas"]["webtypes.ErrorResponse"];
+                };
+            };
+        };
+    };
+    restoreStorageBackup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /**
+                     * Format: binary
+                     * @description Backup .zip or graywolf.db file
+                     */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["dto.StorageRestoreResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["webtypes.ErrorResponse"];
+                };
+            };
+            /** @description Request Entity Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["webtypes.ErrorResponse"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["webtypes.ErrorResponse"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["webtypes.ErrorResponse"];
                 };
             };
         };

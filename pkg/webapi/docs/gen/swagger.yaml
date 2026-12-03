@@ -2306,6 +2306,19 @@ definitions:
           type: string
         type: array
     type: object
+  dto.StorageRestoreResponse:
+    properties:
+      config_restored:
+        type: boolean
+      history_restored:
+        type: boolean
+      message:
+        type: string
+      restarting:
+        type: boolean
+      staged:
+        type: boolean
+    type: object
   dto.StorageUsageLocation:
     properties:
       bytes:
@@ -8091,6 +8104,82 @@ paths:
       summary: System status dashboard
       tags:
         - status
+  /storage/backup:
+    get:
+      description: |-
+        Creates a hot SQLite snapshot of graywolf.db (and optionally
+        graywolf-history.db when include_history=true) and streams a
+        zip archive containing manifest.json and the database file(s).
+      operationId: exportStorageBackup
+      parameters:
+        - description: Include graywolf-history.db
+          in: query
+          name: include_history
+          type: boolean
+      produces:
+        - application/zip
+      responses:
+        "200":
+          description: OK
+          schema:
+            type: file
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/webtypes.ErrorResponse'
+        "501":
+          description: Not Implemented
+          schema:
+            $ref: '#/definitions/webtypes.ErrorResponse'
+      security:
+        - CookieAuth: []
+      summary: Export configuration and optional history database backup
+      tags:
+        - storage
+  /storage/restore:
+    post:
+      consumes:
+        - multipart/form-data
+      description: |-
+        Accepts a Graywolf backup .zip archive or a raw graywolf.db
+        SQLite file, validates integrity and schema compatibility,
+        stages the database(s) for atomic replacement, and triggers
+        an in-process restart when wired.
+      operationId: restoreStorageBackup
+      parameters:
+        - description: Backup .zip or graywolf.db file
+          in: formData
+          name: file
+          required: true
+          type: file
+      produces:
+        - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.StorageRestoreResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/webtypes.ErrorResponse'
+        "413":
+          description: Request Entity Too Large
+          schema:
+            $ref: '#/definitions/webtypes.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/webtypes.ErrorResponse'
+        "501":
+          description: Not Implemented
+          schema:
+            $ref: '#/definitions/webtypes.ErrorResponse'
+      security:
+        - CookieAuth: []
+      summary: Restore configuration and optional history database from backup
+      tags:
+        - storage
   /storage/usage:
     get:
       description: |-
