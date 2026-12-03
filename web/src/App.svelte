@@ -35,6 +35,7 @@
   import StorageSettings from './routes/StorageSettings.svelte';
   import MessagesSettings from './routes/MessagesSettings.svelte';
   import Messages from './routes/Messages.svelte';
+  import AprsOta from './routes/AprsOta.svelte';
   import Terminal from './routes/Terminal.svelte';
   import TerminalTranscripts from './routes/TerminalTranscripts.svelte';
   import Actions from './routes/Actions.svelte';
@@ -45,6 +46,7 @@
     '/map': LiveMapV2,
     '/messages': Messages,
     '/messages/*': Messages,
+    '/aprs-ota': AprsOta,
     '/terminal': Terminal,
     '/terminal/transcripts': TerminalTranscripts,
     '/actions': Actions,

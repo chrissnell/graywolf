@@ -4,6 +4,7 @@
   import { location } from 'svelte-spa-router';
   import { Icon, NotificationBadge, Drawer } from '@chrissnell/chonky-ui';
   import { messages } from '../lib/messagesStore.svelte.js';
+  import { aprsOtaStore } from '../lib/stores/aprsOta.svelte.js';
   import { terminalSidebar } from '../lib/stores/terminal.svelte.js';
   import { updates } from '../lib/updatesStore.svelte.js';
   import { Platform } from '../lib/platform.js';
@@ -28,6 +29,7 @@
     { path: '/', label: 'Dashboard', svgIcon: 'dashboard' },
     { path: '/map', label: 'Live Map', svgIcon: 'globe' },
     { path: '/messages', label: 'Messages', icon: 'message-square', badge: 'messages' },
+    { path: '/aprs-ota', label: 'APRS OTA', svgIcon: 'aprs-ota', badge: 'aprs-ota' },
     { path: '/terminal', label: 'Terminal', svgIcon: 'terminal', badge: 'terminal' },
     { path: '/actions', label: 'Actions', svgIcon: 'zap' },
     { path: '/logs', label: 'APRS Logs', svgIcon: 'logs' },
@@ -78,11 +80,13 @@
   // Reactive global unread signal — recomputes when any thread's
   // unreadCount / muted / archived flag changes.
   let unreadTotal = $derived(messages.unreadTotal);
+  let aprsOtaUnread = $derived(aprsOtaStore.unreadCount);
   let terminalUnread = $derived(terminalSidebar.unreadTotal);
 
   function badgeCount(kind) {
     if (kind === 'terminal') return terminalUnread;
     if (kind === 'messages') return unreadTotal;
+    if (kind === 'aprs-ota') return aprsOtaUnread;
     return 0;
   }
 
@@ -216,6 +220,20 @@
               >
                 <polyline points="4 17 10 11 4 5" />
                 <line x1="12" y1="19" x2="20" y2="19" />
+              </svg>
+            {:else if item.svgIcon === 'aprs-ota'}
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.75"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path d="M8 3l4 8 5-5 5 15H2L8 3z" />
               </svg>
             {:else if item.svgIcon === 'zap'}
               <svg

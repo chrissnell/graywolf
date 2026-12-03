@@ -115,6 +115,10 @@
             "description": "Outbound Actions: operator-curated macros plus remote-station TOTP credentials used to fire @@\u003cotp\u003e#\u003caction\u003e invocations from inside Messages."
         },
         {
+            "name": "aprs-ota",
+            "description": "APRS On The Air (aprsota.org): RF bot control, live ops, logbook, ADIF export, and optional HTTP API proxy."
+        },
+        {
             "name": "auth",
             "description": "Session login, logout, and first-user setup."
         },
@@ -759,6 +763,791 @@
                     },
                     "500": {
                         "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/webtypes.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/aprsota/api/operators/{callsign}": {
+            "get": {
+                "security": [
+                    {
+                        "CookieAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "aprs-ota"
+                ],
+                "summary": "Get APRS OTA operator profile",
+                "operationId": "getAprsOtaOperator",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Operator callsign",
+                        "name": "callsign",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/aprsota.OperatorProfile"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/webtypes.ErrorResponse"
+                        }
+                    },
+                    "412": {
+                        "description": "Precondition Failed",
+                        "schema": {
+                            "$ref": "#/definitions/webtypes.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/webtypes.ErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "Service Unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/webtypes.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/aprsota/api/operators/{callsign}/ops/{number}": {
+            "get": {
+                "security": [
+                    {
+                        "CookieAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "aprs-ota"
+                ],
+                "summary": "Get APRS OTA op detail",
+                "operationId": "getAprsOtaOpDetail",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Host callsign",
+                        "name": "callsign",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Op number",
+                        "name": "number",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/aprsota.OpDetail"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/webtypes.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/webtypes.ErrorResponse"
+                        }
+                    },
+                    "412": {
+                        "description": "Precondition Failed",
+                        "schema": {
+                            "$ref": "#/definitions/webtypes.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/webtypes.ErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "Service Unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/webtypes.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/aprsota/api/operators/{callsign}/scoreboard": {
+            "get": {
+                "security": [
+                    {
+                        "CookieAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "aprs-ota"
+                ],
+                "summary": "Get APRS OTA operator scoreboard",
+                "operationId": "getAprsOtaOperatorScoreboard",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Operator callsign",
+                        "name": "callsign",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/aprsota.Scoreboard"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/webtypes.ErrorResponse"
+                        }
+                    },
+                    "412": {
+                        "description": "Precondition Failed",
+                        "schema": {
+                            "$ref": "#/definitions/webtypes.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/webtypes.ErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "Service Unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/webtypes.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/aprsota/api/plans": {
+            "get": {
+                "security": [
+                    {
+                        "CookieAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "aprs-ota"
+                ],
+                "summary": "List upcoming planned APRS OTA ops",
+                "operationId": "listAprsOtaPlans",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Page number",
+                        "name": "page",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Items per page",
+                        "name": "per_page",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/aprsota.PlanPage"
+                        }
+                    },
+                    "412": {
+                        "description": "Precondition Failed",
+                        "schema": {
+                            "$ref": "#/definitions/webtypes.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/webtypes.ErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "Service Unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/webtypes.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/aprsota/api/recent": {
+            "get": {
+                "security": [
+                    {
+                        "CookieAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "aprs-ota"
+                ],
+                "summary": "List recently completed APRS OTA ops",
+                "operationId": "listAprsOtaRecentOps",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Page number",
+                        "name": "page",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Items per page",
+                        "name": "per_page",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/aprsota.OpPage"
+                        }
+                    },
+                    "412": {
+                        "description": "Precondition Failed",
+                        "schema": {
+                            "$ref": "#/definitions/webtypes.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/webtypes.ErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "Service Unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/webtypes.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/aprsota/api/refresh": {
+            "post": {
+                "security": [
+                    {
+                        "CookieAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "aprs-ota"
+                ],
+                "summary": "Refresh live ops from aprsota.org HTTP API",
+                "operationId": "refreshAprsOtaNow",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/aprsota.Snapshot"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/webtypes.ErrorResponse"
+                        }
+                    },
+                    "412": {
+                        "description": "Precondition Failed",
+                        "schema": {
+                            "$ref": "#/definitions/webtypes.ErrorResponse"
+                        }
+                    },
+                    "429": {
+                        "description": "Too Many Requests",
+                        "schema": {
+                            "$ref": "#/definitions/webtypes.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/webtypes.ErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "Service Unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/webtypes.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/aprsota/api/validate": {
+            "post": {
+                "security": [
+                    {
+                        "CookieAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "aprs-ota"
+                ],
+                "summary": "Validate aprsota.org API token",
+                "operationId": "validateAprsOtaToken",
+                "parameters": [
+                    {
+                        "description": "Optional token override",
+                        "name": "body",
+                        "in": "body",
+                        "schema": {
+                            "$ref": "#/definitions/dto.AprsOtaValidateTokenRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/aprsota.ClientInfo"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/webtypes.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/webtypes.ErrorResponse"
+                        }
+                    },
+                    "412": {
+                        "description": "Precondition Failed",
+                        "schema": {
+                            "$ref": "#/definitions/webtypes.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/webtypes.ErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "Service Unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/webtypes.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/aprsota/beacon": {
+            "post": {
+                "security": [
+                    {
+                        "CookieAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "aprs-ota"
+                ],
+                "summary": "Send confirming position beacon",
+                "operationId": "sendAprsOtaBeacon",
+                "parameters": [
+                    {
+                        "description": "Optional beacon ID override",
+                        "name": "body",
+                        "in": "body",
+                        "schema": {
+                            "$ref": "#/definitions/dto.AprsOtaBeaconRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/dto.BeaconSendResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/webtypes.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/webtypes.ErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "Service Unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/webtypes.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/aprsota/command": {
+            "post": {
+                "security": [
+                    {
+                        "CookieAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "aprs-ota"
+                ],
+                "summary": "Send APRS OTA bot command",
+                "operationId": "sendAprsOtaCommand",
+                "parameters": [
+                    {
+                        "description": "Bot command",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.AprsOtaCommandRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "202": {
+                        "description": "Accepted",
+                        "schema": {
+                            "$ref": "#/definitions/aprsota.FeedEntry"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/webtypes.ErrorResponse"
+                        }
+                    },
+                    "429": {
+                        "description": "Too Many Requests",
+                        "schema": {
+                            "$ref": "#/definitions/webtypes.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/webtypes.ErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "Service Unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/webtypes.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/aprsota/config": {
+            "get": {
+                "security": [
+                    {
+                        "CookieAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "aprs-ota"
+                ],
+                "summary": "Get APRS OTA configuration",
+                "operationId": "getAprsOtaConfig",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/aprsota.ConfigView"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/webtypes.ErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "Service Unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/webtypes.ErrorResponse"
+                        }
+                    }
+                }
+            },
+            "put": {
+                "security": [
+                    {
+                        "CookieAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "aprs-ota"
+                ],
+                "summary": "Update APRS OTA configuration",
+                "operationId": "updateAprsOtaConfig",
+                "parameters": [
+                    {
+                        "description": "Configuration update",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.AprsOtaConfigRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/aprsota.ConfigView"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/webtypes.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/webtypes.ErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "Service Unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/webtypes.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/aprsota/qsos": {
+            "get": {
+                "security": [
+                    {
+                        "CookieAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "aprs-ota"
+                ],
+                "summary": "List APRS OTA QSOs",
+                "operationId": "listAprsOtaQSOs",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/dto.AprsOtaQSOsResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/webtypes.ErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "Service Unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/webtypes.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/aprsota/qsos/adif": {
+            "get": {
+                "security": [
+                    {
+                        "CookieAuth": []
+                    }
+                ],
+                "produces": [
+                    "text/plain"
+                ],
+                "tags": [
+                    "aprs-ota"
+                ],
+                "summary": "Export APRS OTA QSOs as ADIF",
+                "operationId": "exportAprsOtaADIF",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Optional band (e.g. 2m)",
+                        "name": "band",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/webtypes.ErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "Service Unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/webtypes.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/aprsota/read": {
+            "post": {
+                "security": [
+                    {
+                        "CookieAuth": []
+                    }
+                ],
+                "tags": [
+                    "aprs-ota"
+                ],
+                "summary": "Mark APRS OTA feed read",
+                "operationId": "markAprsOtaRead",
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/webtypes.ErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "Service Unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/webtypes.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/aprsota/state": {
+            "get": {
+                "security": [
+                    {
+                        "CookieAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "aprs-ota"
+                ],
+                "summary": "Get APRS OTA state",
+                "operationId": "getAprsOtaState",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/aprsota.Snapshot"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/webtypes.ErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "Service Unavailable",
                         "schema": {
                             "$ref": "#/definitions/webtypes.ErrorResponse"
                         }
@@ -1425,6 +2214,7 @@
                 "parameters": [
                     {
                         "type": "integer",
+                        "format": "int32",
                         "description": "Profile ID",
                         "name": "id",
                         "in": "path",
@@ -1472,6 +2262,7 @@
                 "parameters": [
                     {
                         "type": "integer",
+                        "format": "int32",
                         "description": "Profile ID",
                         "name": "id",
                         "in": "path",
@@ -1528,6 +2319,7 @@
                 "parameters": [
                     {
                         "type": "integer",
+                        "format": "int32",
                         "description": "Profile ID",
                         "name": "id",
                         "in": "path",
@@ -1568,6 +2360,7 @@
                 "parameters": [
                     {
                         "type": "integer",
+                        "format": "int32",
                         "description": "Profile ID",
                         "name": "id",
                         "in": "path",
@@ -1760,6 +2553,7 @@
                 "parameters": [
                     {
                         "type": "integer",
+                        "format": "int32",
                         "description": "Transcript session ID",
                         "name": "id",
                         "in": "path",
@@ -1801,6 +2595,7 @@
                 "parameters": [
                     {
                         "type": "integer",
+                        "format": "int32",
                         "description": "Transcript session ID",
                         "name": "id",
                         "in": "path",
@@ -8173,7 +8968,8 @@
                     "description": "original AX.25 frame bytes",
                     "type": "array",
                     "items": {
-                        "type": "integer"
+                        "type": "integer",
+                        "format": "int32"
                     }
                 },
                 "source": {
@@ -8423,7 +9219,8 @@
             "properties": {
                 "altitude": {
                     "description": "meters (0 if none reported)",
-                    "type": "number"
+                    "type": "number",
+                    "format": "float64"
                 },
                 "ambiguity": {
                     "description": "0..4, digits of ambiguity introduced by spaces",
@@ -8438,7 +9235,8 @@
                 },
                 "daodatum": {
                     "description": "DAO datum byte (APRS101 DAO extension), 0 if not present",
-                    "type": "integer"
+                    "type": "integer",
+                    "format": "int32"
                 },
                 "hasAlt": {
                     "type": "boolean"
@@ -8448,7 +9246,8 @@
                 },
                 "latitude": {
                     "description": "decimal degrees, positive north",
-                    "type": "number"
+                    "type": "number",
+                    "format": "float64"
                 },
                 "localTime": {
                     "description": "true if the timestamp was the '/' local-time form (APRS101 ch 6)",
@@ -8456,7 +9255,8 @@
                 },
                 "longitude": {
                     "description": "decimal degrees, positive east",
-                    "type": "number"
+                    "type": "number",
+                    "format": "float64"
                 },
                 "phg": {
                     "description": "decoded Power/Height/Gain/Directivity extension (APRS101 ch 7), nil if not present",
@@ -8468,7 +9268,8 @@
                 },
                 "speed": {
                     "description": "knots",
-                    "type": "number"
+                    "type": "number",
+                    "format": "float64"
                 },
                 "symbol": {
                     "$ref": "#/definitions/aprs.Symbol"
@@ -8483,10 +9284,12 @@
             "type": "object",
             "properties": {
                 "code": {
-                    "type": "integer"
+                    "type": "integer",
+                    "format": "int32"
                 },
                 "table": {
-                    "type": "integer"
+                    "type": "integer",
+                    "format": "int32"
                 }
             }
         },
@@ -8496,7 +9299,8 @@
                 "analog": {
                     "type": "array",
                     "items": {
-                        "type": "number"
+                        "type": "number",
+                        "format": "float64"
                     }
                 },
                 "analogHas": {
@@ -8512,7 +9316,8 @@
                 },
                 "digital": {
                     "description": "bits 0..7 (only lower 8)",
-                    "type": "integer"
+                    "type": "integer",
+                    "format": "int32"
                 },
                 "hasDigital": {
                     "type": "boolean"
@@ -8528,7 +9333,8 @@
             "properties": {
                 "bits": {
                     "description": "BITS. sense-bits bitmap (active-high per bit)",
-                    "type": "integer"
+                    "type": "integer",
+                    "format": "int32"
                 },
                 "eqns": {
                     "description": "a, b, c coefficients per analog channel",
@@ -8536,7 +9342,8 @@
                     "items": {
                         "type": "array",
                         "items": {
-                            "type": "number"
+                            "type": "number",
+                            "format": "float64"
                         }
                     }
                 },
@@ -8611,17 +9418,21 @@
                 },
                 "pressure": {
                     "description": "tenths of millibar (e.g. 10132 = 1013.2)",
-                    "type": "number"
+                    "type": "number",
+                    "format": "float64"
                 },
                 "rain1Hour": {
                     "description": "hundredths of an inch",
-                    "type": "number"
+                    "type": "number",
+                    "format": "float64"
                 },
                 "rain24Hour": {
-                    "type": "number"
+                    "type": "number",
+                    "format": "float64"
                 },
                 "rainSinceMid": {
-                    "type": "number"
+                    "type": "number",
+                    "format": "float64"
                 },
                 "rawRainCounter": {
                     "description": "raw rain counter ('#' field)",
@@ -8629,7 +9440,8 @@
                 },
                 "snowfall24h": {
                     "description": "inches (via 's' after 'g')",
-                    "type": "number"
+                    "type": "number",
+                    "format": "float64"
                 },
                 "softwareType": {
                     "description": "one-letter software code (e.g. 'w', 'x', 'd')",
@@ -8637,7 +9449,8 @@
                 },
                 "temperature": {
                     "description": "degrees F",
-                    "type": "number"
+                    "type": "number",
+                    "format": "float64"
                 },
                 "weatherUnitTag": {
                     "description": "2..4 ASCII letters identifying the unit/model",
@@ -8649,11 +9462,892 @@
                 },
                 "windGust": {
                     "description": "mph (5-minute peak)",
-                    "type": "number"
+                    "type": "number",
+                    "format": "float64"
                 },
                 "windSpeed": {
                     "description": "mph (1-minute sustained)",
+                    "type": "number",
+                    "format": "float64"
+                }
+            }
+        },
+        "aprsota.APIQSO": {
+            "type": "object",
+            "properties": {
+                "beacon_at": {
+                    "type": "string"
+                },
+                "chase_text": {
+                    "type": "string"
+                },
+                "chased_at": {
+                    "type": "string"
+                },
+                "chaser": {
+                    "type": "string"
+                },
+                "chaser_station": {
+                    "type": "string"
+                },
+                "combos": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/aprsota.Combo"
+                    }
+                },
+                "confirmed_at": {
+                    "type": "string"
+                },
+                "country": {
+                    "$ref": "#/definitions/aprsota.Country"
+                },
+                "grid": {
+                    "type": "string"
+                },
+                "host": {
+                    "type": "string"
+                },
+                "host_station": {
+                    "type": "string"
+                },
+                "number": {
+                    "type": "integer"
+                },
+                "op_number": {
+                    "type": "integer"
+                },
+                "points": {
+                    "type": "integer"
+                },
+                "position": {
+                    "$ref": "#/definitions/aprsota.Position"
+                },
+                "qsl_image_url": {
+                    "type": "string"
+                },
+                "qsl_text": {
+                    "type": "string"
+                },
+                "repeat": {
+                    "type": "boolean"
+                },
+                "stamps": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/aprsota.Stamp"
+                    }
+                },
+                "state": {
+                    "type": "string"
+                },
+                "url": {
+                    "type": "string"
+                },
+                "water": {
+                    "$ref": "#/definitions/aprsota.Water"
+                }
+            }
+        },
+        "aprsota.AwardEntry": {
+            "type": "object",
+            "properties": {
+                "earned_at": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "name": {
+                    "type": "string"
+                }
+            }
+        },
+        "aprsota.ClientInfo": {
+            "type": "object",
+            "properties": {
+                "created_at": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                }
+            }
+        },
+        "aprsota.Combo": {
+            "type": "object",
+            "properties": {
+                "kind": {
+                    "type": "string"
+                },
+                "role": {
+                    "type": "string"
+                },
+                "title": {
+                    "type": "string"
+                }
+            }
+        },
+        "aprsota.ConfigView": {
+            "type": "object",
+            "properties": {
+                "api_base_url": {
+                    "type": "string"
+                },
+                "auto_beacon": {
+                    "type": "boolean"
+                },
+                "beacon_id": {
+                    "type": "integer"
+                },
+                "default_via": {
+                    "type": "string"
+                },
+                "has_token": {
+                    "type": "boolean"
+                },
+                "ota_user_id": {
+                    "type": "string"
+                }
+            }
+        },
+        "aprsota.Country": {
+            "type": "object",
+            "properties": {
+                "code": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                }
+            }
+        },
+        "aprsota.FeedEntry": {
+            "type": "object",
+            "properties": {
+                "created_at": {
+                    "type": "string"
+                },
+                "from_call": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "kind": {
+                    "description": "\"in\" | \"out\" | \"data\" | \"note\"",
+                    "type": "string"
+                },
+                "msg_id": {
+                    "type": "string"
+                },
+                "text": {
+                    "type": "string"
+                },
+                "via": {
+                    "type": "string"
+                }
+            }
+        },
+        "aprsota.Op": {
+            "type": "object",
+            "properties": {
+                "callsign": {
+                    "type": "string"
+                },
+                "card_image_url": {
+                    "type": "string"
+                },
+                "country": {
+                    "$ref": "#/definitions/aprsota.Country"
+                },
+                "description": {
+                    "type": "string"
+                },
+                "end_reason": {
+                    "type": "string"
+                },
+                "ended_at": {
+                    "type": "string"
+                },
+                "expires_at": {
+                    "type": "string"
+                },
+                "grid": {
+                    "type": "string"
+                },
+                "heard_at": {
+                    "type": "string"
+                },
+                "incomplete": {
+                    "type": "integer"
+                },
+                "lat": {
                     "type": "number"
+                },
+                "lon": {
+                    "type": "number"
+                },
+                "minutes_left": {
+                    "type": "integer"
+                },
+                "number": {
+                    "type": "integer"
+                },
+                "on_air_at": {
+                    "type": "string"
+                },
+                "points": {
+                    "type": "integer"
+                },
+                "position": {
+                    "$ref": "#/definitions/aprsota.Position"
+                },
+                "qsos": {
+                    "type": "integer"
+                },
+                "reference": {
+                    "$ref": "#/definitions/aprsota.Reference"
+                },
+                "signoff": {
+                    "type": "string"
+                },
+                "source": {
+                    "type": "string"
+                },
+                "state": {
+                    "type": "string"
+                },
+                "station": {
+                    "type": "string"
+                },
+                "url": {
+                    "type": "string"
+                },
+                "water": {
+                    "$ref": "#/definitions/aprsota.Water"
+                }
+            }
+        },
+        "aprsota.OpDetail": {
+            "type": "object",
+            "properties": {
+                "callsign": {
+                    "type": "string"
+                },
+                "card_image_url": {
+                    "type": "string"
+                },
+                "countries": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/aprsota.Country"
+                    }
+                },
+                "country": {
+                    "$ref": "#/definitions/aprsota.Country"
+                },
+                "description": {
+                    "type": "string"
+                },
+                "end_reason": {
+                    "type": "string"
+                },
+                "ended_at": {
+                    "type": "string"
+                },
+                "entries": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/aprsota.APIQSO"
+                    }
+                },
+                "expires_at": {
+                    "type": "string"
+                },
+                "grid": {
+                    "type": "string"
+                },
+                "heard_at": {
+                    "type": "string"
+                },
+                "host": {
+                    "$ref": "#/definitions/aprsota.OperatorSummary"
+                },
+                "incomplete": {
+                    "type": "integer"
+                },
+                "lat": {
+                    "type": "number"
+                },
+                "lon": {
+                    "type": "number"
+                },
+                "minutes_left": {
+                    "type": "integer"
+                },
+                "number": {
+                    "type": "integer"
+                },
+                "on_air_at": {
+                    "type": "string"
+                },
+                "points": {
+                    "type": "integer"
+                },
+                "position": {
+                    "$ref": "#/definitions/aprsota.Position"
+                },
+                "qsos": {
+                    "type": "integer"
+                },
+                "reference": {
+                    "$ref": "#/definitions/aprsota.Reference"
+                },
+                "signoff": {
+                    "type": "string"
+                },
+                "source": {
+                    "type": "string"
+                },
+                "state": {
+                    "type": "string"
+                },
+                "station": {
+                    "type": "string"
+                },
+                "url": {
+                    "type": "string"
+                },
+                "water": {
+                    "$ref": "#/definitions/aprsota.Water"
+                }
+            }
+        },
+        "aprsota.OpPage": {
+            "type": "object",
+            "properties": {
+                "data": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/aprsota.Op"
+                    }
+                },
+                "page": {
+                    "$ref": "#/definitions/aprsota.PageMeta"
+                }
+            }
+        },
+        "aprsota.OpView": {
+            "type": "object",
+            "properties": {
+                "callsign": {
+                    "type": "string"
+                },
+                "card_image_url": {
+                    "type": "string"
+                },
+                "chasing_this": {
+                    "type": "boolean"
+                },
+                "country": {
+                    "$ref": "#/definitions/aprsota.Country"
+                },
+                "description": {
+                    "type": "string"
+                },
+                "distance_km": {
+                    "type": "number"
+                },
+                "end_reason": {
+                    "type": "string"
+                },
+                "ended_at": {
+                    "type": "string"
+                },
+                "expires_at": {
+                    "type": "string"
+                },
+                "grid": {
+                    "type": "string"
+                },
+                "heard_at": {
+                    "type": "string"
+                },
+                "incomplete": {
+                    "type": "integer"
+                },
+                "last_worked_at": {
+                    "type": "string"
+                },
+                "lat": {
+                    "type": "number"
+                },
+                "lon": {
+                    "type": "number"
+                },
+                "minutes_left": {
+                    "type": "integer"
+                },
+                "number": {
+                    "type": "integer"
+                },
+                "on_air_at": {
+                    "type": "string"
+                },
+                "points": {
+                    "type": "integer"
+                },
+                "position": {
+                    "$ref": "#/definitions/aprsota.Position"
+                },
+                "qsos": {
+                    "type": "integer"
+                },
+                "reference": {
+                    "$ref": "#/definitions/aprsota.Reference"
+                },
+                "signoff": {
+                    "type": "string"
+                },
+                "source": {
+                    "type": "string"
+                },
+                "state": {
+                    "type": "string"
+                },
+                "station": {
+                    "type": "string"
+                },
+                "url": {
+                    "type": "string"
+                },
+                "water": {
+                    "$ref": "#/definitions/aprsota.Water"
+                },
+                "worked": {
+                    "type": "boolean"
+                }
+            }
+        },
+        "aprsota.OperatorProfile": {
+            "type": "object",
+            "properties": {
+                "callsign": {
+                    "type": "string"
+                },
+                "first_heard_at": {
+                    "type": "string"
+                },
+                "image_url": {
+                    "type": "string"
+                },
+                "last_heard_at": {
+                    "type": "string"
+                },
+                "on_air": {
+                    "$ref": "#/definitions/aprsota.Op"
+                },
+                "recent_ops": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/aprsota.Op"
+                    }
+                },
+                "recent_qsos": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/aprsota.APIQSO"
+                    }
+                },
+                "totals": {
+                    "$ref": "#/definitions/aprsota.Totals"
+                },
+                "url": {
+                    "type": "string"
+                }
+            }
+        },
+        "aprsota.OperatorSummary": {
+            "type": "object",
+            "properties": {
+                "callsign": {
+                    "type": "string"
+                },
+                "first_heard_at": {
+                    "type": "string"
+                },
+                "last_heard_at": {
+                    "type": "string"
+                },
+                "url": {
+                    "type": "string"
+                }
+            }
+        },
+        "aprsota.PageMeta": {
+            "type": "object",
+            "properties": {
+                "next_url": {
+                    "type": "string"
+                },
+                "number": {
+                    "type": "integer"
+                },
+                "size": {
+                    "type": "integer"
+                },
+                "total": {
+                    "type": "integer"
+                }
+            }
+        },
+        "aprsota.Plan": {
+            "type": "object",
+            "properties": {
+                "callsign": {
+                    "type": "string"
+                },
+                "description": {
+                    "type": "string"
+                },
+                "starts_at": {
+                    "type": "string"
+                },
+                "station": {
+                    "type": "string"
+                },
+                "url": {
+                    "type": "string"
+                }
+            }
+        },
+        "aprsota.PlanPage": {
+            "type": "object",
+            "properties": {
+                "data": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/aprsota.Plan"
+                    }
+                },
+                "page": {
+                    "$ref": "#/definitions/aprsota.PageMeta"
+                }
+            }
+        },
+        "aprsota.Position": {
+            "type": "object",
+            "properties": {
+                "lat": {
+                    "type": "number"
+                },
+                "lon": {
+                    "type": "number"
+                }
+            }
+        },
+        "aprsota.QSOEntry": {
+            "type": "object",
+            "properties": {
+                "base_call": {
+                    "type": "string"
+                },
+                "distance_km": {
+                    "type": "number"
+                },
+                "grid": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "my_grid": {
+                    "type": "string"
+                },
+                "role": {
+                    "description": "\"chase\" | \"host\"",
+                    "type": "string"
+                },
+                "station": {
+                    "type": "string"
+                },
+                "text": {
+                    "type": "string"
+                },
+                "worked_at": {
+                    "type": "string"
+                }
+            }
+        },
+        "aprsota.Reference": {
+            "type": "object",
+            "properties": {
+                "code": {
+                    "type": "string"
+                },
+                "kind": {
+                    "type": "string"
+                }
+            }
+        },
+        "aprsota.Scoreboard": {
+            "type": "object",
+            "properties": {
+                "callsign": {
+                    "type": "string"
+                },
+                "computed_at": {
+                    "type": "string"
+                },
+                "rows": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/aprsota.ScoreboardRow"
+                    }
+                },
+                "windows": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/aprsota.ScoreboardWindow"
+                    }
+                }
+            }
+        },
+        "aprsota.ScoreboardBoard": {
+            "type": "object",
+            "properties": {
+                "measure": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "slug": {
+                    "type": "string"
+                },
+                "unit": {
+                    "type": "string"
+                },
+                "url": {
+                    "type": "string"
+                }
+            }
+        },
+        "aprsota.ScoreboardCell": {
+            "type": "object",
+            "properties": {
+                "rank": {
+                    "type": "integer"
+                },
+                "value": {
+                    "type": "integer"
+                }
+            }
+        },
+        "aprsota.ScoreboardRow": {
+            "type": "object",
+            "properties": {
+                "board": {
+                    "$ref": "#/definitions/aprsota.ScoreboardBoard"
+                },
+                "cells": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/aprsota.ScoreboardCell"
+                    }
+                }
+            }
+        },
+        "aprsota.ScoreboardWindow": {
+            "type": "object",
+            "properties": {
+                "from": {
+                    "type": "string"
+                },
+                "kind": {
+                    "type": "string"
+                },
+                "to": {
+                    "type": "string"
+                }
+            }
+        },
+        "aprsota.Snapshot": {
+            "type": "object",
+            "properties": {
+                "api_last_error": {
+                    "type": "string"
+                },
+                "api_last_sync_at": {
+                    "type": "string"
+                },
+                "awards": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/aprsota.AwardEntry"
+                    }
+                },
+                "config": {
+                    "$ref": "#/definitions/aprsota.ConfigView"
+                },
+                "cooldowns": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "integer"
+                    }
+                },
+                "feed": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/aprsota.FeedEntry"
+                    }
+                },
+                "ops": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/aprsota.OpView"
+                    }
+                },
+                "ops_source": {
+                    "description": "\"none\" | \"rf\" | \"api\" | \"both\"",
+                    "type": "string"
+                },
+                "ops_updated_at": {
+                    "type": "string"
+                },
+                "our_call": {
+                    "type": "string"
+                },
+                "state": {
+                    "$ref": "#/definitions/aprsota.State"
+                },
+                "stats": {
+                    "$ref": "#/definitions/aprsota.Stats"
+                },
+                "unread_count": {
+                    "type": "integer"
+                }
+            }
+        },
+        "aprsota.Stamp": {
+            "type": "object",
+            "properties": {
+                "kind": {
+                    "type": "string"
+                },
+                "label": {
+                    "type": "string"
+                },
+                "points": {
+                    "type": "integer"
+                },
+                "role": {
+                    "type": "string"
+                },
+                "title": {
+                    "type": "string"
+                }
+            }
+        },
+        "aprsota.State": {
+            "type": "object",
+            "properties": {
+                "awaiting_beacon": {
+                    "type": "string"
+                },
+                "chasers": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "chasing": {
+                    "type": "string"
+                },
+                "chasing_since": {
+                    "type": "string"
+                },
+                "host_description": {
+                    "type": "string"
+                },
+                "host_started_at": {
+                    "type": "string"
+                },
+                "host_until": {
+                    "type": "string"
+                },
+                "hosting": {
+                    "type": "boolean"
+                },
+                "op_end": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "string"
+                    }
+                },
+                "op_since": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "string"
+                    }
+                },
+                "worked": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
+        "aprsota.Stats": {
+            "type": "object",
+            "properties": {
+                "chased": {
+                    "type": "integer"
+                },
+                "furthest": {
+                    "$ref": "#/definitions/aprsota.QSOEntry"
+                },
+                "hosted": {
+                    "type": "integer"
+                },
+                "today": {
+                    "type": "integer"
+                },
+                "total": {
+                    "type": "integer"
+                },
+                "unique_stations": {
+                    "type": "integer"
+                }
+            }
+        },
+        "aprsota.Totals": {
+            "type": "object",
+            "properties": {
+                "computed_at": {
+                    "type": "string"
+                },
+                "ops_hosted": {
+                    "type": "integer"
+                },
+                "points": {
+                    "type": "integer"
+                },
+                "qsos": {
+                    "type": "integer"
+                }
+            }
+        },
+        "aprsota.Water": {
+            "type": "object",
+            "properties": {
+                "kind": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
                 }
             }
         },
@@ -9084,6 +10778,70 @@
                     "type": "integer"
                 },
                 "listen_addr": {
+                    "type": "string"
+                }
+            }
+        },
+        "dto.AprsOtaBeaconRequest": {
+            "type": "object",
+            "properties": {
+                "beacon_id": {
+                    "type": "integer"
+                }
+            }
+        },
+        "dto.AprsOtaCommandRequest": {
+            "type": "object",
+            "properties": {
+                "text": {
+                    "type": "string"
+                },
+                "via": {
+                    "type": "string"
+                }
+            }
+        },
+        "dto.AprsOtaConfigRequest": {
+            "type": "object",
+            "properties": {
+                "api_base_url": {
+                    "type": "string"
+                },
+                "api_token": {
+                    "type": "string"
+                },
+                "auto_beacon": {
+                    "type": "boolean"
+                },
+                "beacon_id": {
+                    "type": "integer"
+                },
+                "clear_token": {
+                    "type": "boolean"
+                },
+                "default_via": {
+                    "type": "string"
+                }
+            }
+        },
+        "dto.AprsOtaQSOsResponse": {
+            "type": "object",
+            "properties": {
+                "qsos": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/aprsota.QSOEntry"
+                    }
+                },
+                "stats": {
+                    "$ref": "#/definitions/aprsota.Stats"
+                }
+            }
+        },
+        "dto.AprsOtaValidateTokenRequest": {
+            "type": "object",
+            "properties": {
+                "api_token": {
                     "type": "string"
                 }
             }
@@ -11788,6 +13546,11 @@
                 "DirRX": "heard on the air",
                 "DirTX": "transmitted by us"
             },
+            "x-enum-descriptions": [
+                "heard on the air",
+                "transmitted by us",
+                "APRS-IS upload/download (iGate)"
+            ],
             "x-enum-varnames": [
                 "DirRX",
                 "DirTX",
@@ -12102,7 +13865,8 @@
                     "items": {
                         "type": "array",
                         "items": {
-                            "type": "number"
+                            "type": "number",
+                            "format": "float64"
                         }
                     }
                 },
@@ -12195,7 +13959,8 @@
                     "items": {
                         "type": "array",
                         "items": {
-                            "type": "number"
+                            "type": "number",
+                            "format": "float64"
                         }
                     }
                 },

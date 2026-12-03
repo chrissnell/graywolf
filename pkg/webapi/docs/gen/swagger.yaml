@@ -50,6 +50,7 @@ definitions:
       raw:
         description: original AX.25 frame bytes
         items:
+          format: int32
           type: integer
         type: array
       source:
@@ -228,6 +229,7 @@ definitions:
     properties:
       altitude:
         description: meters (0 if none reported)
+        format: float64
         type: number
       ambiguity:
         description: 0..4, digits of ambiguity introduced by spaces
@@ -239,6 +241,7 @@ definitions:
         type: integer
       daodatum:
         description: DAO datum byte (APRS101 DAO extension), 0 if not present
+        format: int32
         type: integer
       hasAlt:
         type: boolean
@@ -246,12 +249,14 @@ definitions:
         type: boolean
       latitude:
         description: decimal degrees, positive north
+        format: float64
         type: number
       localTime:
         description: true if the timestamp was the '/' local-time form (APRS101 ch 6)
         type: boolean
       longitude:
         description: decimal degrees, positive east
+        format: float64
         type: number
       phg:
         allOf:
@@ -259,6 +264,7 @@ definitions:
         description: decoded Power/Height/Gain/Directivity extension (APRS101 ch 7), nil if not present
       speed:
         description: knots
+        format: float64
         type: number
       symbol:
         $ref: '#/definitions/aprs.Symbol'
@@ -269,14 +275,17 @@ definitions:
   aprs.Symbol:
     properties:
       code:
+        format: int32
         type: integer
       table:
+        format: int32
         type: integer
     type: object
   aprs.Telemetry:
     properties:
       analog:
         items:
+          format: float64
           type: number
         type: array
       analogHas:
@@ -289,6 +298,7 @@ definitions:
         type: string
       digital:
         description: bits 0..7 (only lower 8)
+        format: int32
         type: integer
       hasDigital:
         type: boolean
@@ -300,11 +310,13 @@ definitions:
     properties:
       bits:
         description: BITS. sense-bits bitmap (active-high per bit)
+        format: int32
         type: integer
       eqns:
         description: a, b, c coefficients per analog channel
         items:
           items:
+            format: float64
             type: number
           type: array
         type: array
@@ -357,25 +369,31 @@ definitions:
         type: integer
       pressure:
         description: tenths of millibar (e.g. 10132 = 1013.2)
+        format: float64
         type: number
       rain1Hour:
         description: hundredths of an inch
+        format: float64
         type: number
       rain24Hour:
+        format: float64
         type: number
       rainSinceMid:
+        format: float64
         type: number
       rawRainCounter:
         description: raw rain counter ('#' field)
         type: integer
       snowfall24h:
         description: inches (via 's' after 'g')
+        format: float64
         type: number
       softwareType:
         description: one-letter software code (e.g. 'w', 'x', 'd')
         type: string
       temperature:
         description: degrees F
+        format: float64
         type: number
       weatherUnitTag:
         description: 2..4 ASCII letters identifying the unit/model
@@ -385,10 +403,589 @@ definitions:
         type: integer
       windGust:
         description: mph (5-minute peak)
+        format: float64
         type: number
       windSpeed:
         description: mph (1-minute sustained)
+        format: float64
         type: number
+    type: object
+  aprsota.APIQSO:
+    properties:
+      beacon_at:
+        type: string
+      chase_text:
+        type: string
+      chased_at:
+        type: string
+      chaser:
+        type: string
+      chaser_station:
+        type: string
+      combos:
+        items:
+          $ref: '#/definitions/aprsota.Combo'
+        type: array
+      confirmed_at:
+        type: string
+      country:
+        $ref: '#/definitions/aprsota.Country'
+      grid:
+        type: string
+      host:
+        type: string
+      host_station:
+        type: string
+      number:
+        type: integer
+      op_number:
+        type: integer
+      points:
+        type: integer
+      position:
+        $ref: '#/definitions/aprsota.Position'
+      qsl_image_url:
+        type: string
+      qsl_text:
+        type: string
+      repeat:
+        type: boolean
+      stamps:
+        items:
+          $ref: '#/definitions/aprsota.Stamp'
+        type: array
+      state:
+        type: string
+      url:
+        type: string
+      water:
+        $ref: '#/definitions/aprsota.Water'
+    type: object
+  aprsota.AwardEntry:
+    properties:
+      earned_at:
+        type: string
+      id:
+        type: integer
+      name:
+        type: string
+    type: object
+  aprsota.ClientInfo:
+    properties:
+      created_at:
+        type: string
+      name:
+        type: string
+    type: object
+  aprsota.Combo:
+    properties:
+      kind:
+        type: string
+      role:
+        type: string
+      title:
+        type: string
+    type: object
+  aprsota.ConfigView:
+    properties:
+      api_base_url:
+        type: string
+      auto_beacon:
+        type: boolean
+      beacon_id:
+        type: integer
+      default_via:
+        type: string
+      has_token:
+        type: boolean
+      ota_user_id:
+        type: string
+    type: object
+  aprsota.Country:
+    properties:
+      code:
+        type: string
+      name:
+        type: string
+    type: object
+  aprsota.FeedEntry:
+    properties:
+      created_at:
+        type: string
+      from_call:
+        type: string
+      id:
+        type: integer
+      kind:
+        description: '"in" | "out" | "data" | "note"'
+        type: string
+      msg_id:
+        type: string
+      text:
+        type: string
+      via:
+        type: string
+    type: object
+  aprsota.Op:
+    properties:
+      callsign:
+        type: string
+      card_image_url:
+        type: string
+      country:
+        $ref: '#/definitions/aprsota.Country'
+      description:
+        type: string
+      end_reason:
+        type: string
+      ended_at:
+        type: string
+      expires_at:
+        type: string
+      grid:
+        type: string
+      heard_at:
+        type: string
+      incomplete:
+        type: integer
+      lat:
+        type: number
+      lon:
+        type: number
+      minutes_left:
+        type: integer
+      number:
+        type: integer
+      on_air_at:
+        type: string
+      points:
+        type: integer
+      position:
+        $ref: '#/definitions/aprsota.Position'
+      qsos:
+        type: integer
+      reference:
+        $ref: '#/definitions/aprsota.Reference'
+      signoff:
+        type: string
+      source:
+        type: string
+      state:
+        type: string
+      station:
+        type: string
+      url:
+        type: string
+      water:
+        $ref: '#/definitions/aprsota.Water'
+    type: object
+  aprsota.OpDetail:
+    properties:
+      callsign:
+        type: string
+      card_image_url:
+        type: string
+      countries:
+        items:
+          $ref: '#/definitions/aprsota.Country'
+        type: array
+      country:
+        $ref: '#/definitions/aprsota.Country'
+      description:
+        type: string
+      end_reason:
+        type: string
+      ended_at:
+        type: string
+      entries:
+        items:
+          $ref: '#/definitions/aprsota.APIQSO'
+        type: array
+      expires_at:
+        type: string
+      grid:
+        type: string
+      heard_at:
+        type: string
+      host:
+        $ref: '#/definitions/aprsota.OperatorSummary'
+      incomplete:
+        type: integer
+      lat:
+        type: number
+      lon:
+        type: number
+      minutes_left:
+        type: integer
+      number:
+        type: integer
+      on_air_at:
+        type: string
+      points:
+        type: integer
+      position:
+        $ref: '#/definitions/aprsota.Position'
+      qsos:
+        type: integer
+      reference:
+        $ref: '#/definitions/aprsota.Reference'
+      signoff:
+        type: string
+      source:
+        type: string
+      state:
+        type: string
+      station:
+        type: string
+      url:
+        type: string
+      water:
+        $ref: '#/definitions/aprsota.Water'
+    type: object
+  aprsota.OpPage:
+    properties:
+      data:
+        items:
+          $ref: '#/definitions/aprsota.Op'
+        type: array
+      page:
+        $ref: '#/definitions/aprsota.PageMeta'
+    type: object
+  aprsota.OpView:
+    properties:
+      callsign:
+        type: string
+      card_image_url:
+        type: string
+      chasing_this:
+        type: boolean
+      country:
+        $ref: '#/definitions/aprsota.Country'
+      description:
+        type: string
+      distance_km:
+        type: number
+      end_reason:
+        type: string
+      ended_at:
+        type: string
+      expires_at:
+        type: string
+      grid:
+        type: string
+      heard_at:
+        type: string
+      incomplete:
+        type: integer
+      last_worked_at:
+        type: string
+      lat:
+        type: number
+      lon:
+        type: number
+      minutes_left:
+        type: integer
+      number:
+        type: integer
+      on_air_at:
+        type: string
+      points:
+        type: integer
+      position:
+        $ref: '#/definitions/aprsota.Position'
+      qsos:
+        type: integer
+      reference:
+        $ref: '#/definitions/aprsota.Reference'
+      signoff:
+        type: string
+      source:
+        type: string
+      state:
+        type: string
+      station:
+        type: string
+      url:
+        type: string
+      water:
+        $ref: '#/definitions/aprsota.Water'
+      worked:
+        type: boolean
+    type: object
+  aprsota.OperatorProfile:
+    properties:
+      callsign:
+        type: string
+      first_heard_at:
+        type: string
+      image_url:
+        type: string
+      last_heard_at:
+        type: string
+      on_air:
+        $ref: '#/definitions/aprsota.Op'
+      recent_ops:
+        items:
+          $ref: '#/definitions/aprsota.Op'
+        type: array
+      recent_qsos:
+        items:
+          $ref: '#/definitions/aprsota.APIQSO'
+        type: array
+      totals:
+        $ref: '#/definitions/aprsota.Totals'
+      url:
+        type: string
+    type: object
+  aprsota.OperatorSummary:
+    properties:
+      callsign:
+        type: string
+      first_heard_at:
+        type: string
+      last_heard_at:
+        type: string
+      url:
+        type: string
+    type: object
+  aprsota.PageMeta:
+    properties:
+      next_url:
+        type: string
+      number:
+        type: integer
+      size:
+        type: integer
+      total:
+        type: integer
+    type: object
+  aprsota.Plan:
+    properties:
+      callsign:
+        type: string
+      description:
+        type: string
+      starts_at:
+        type: string
+      station:
+        type: string
+      url:
+        type: string
+    type: object
+  aprsota.PlanPage:
+    properties:
+      data:
+        items:
+          $ref: '#/definitions/aprsota.Plan'
+        type: array
+      page:
+        $ref: '#/definitions/aprsota.PageMeta'
+    type: object
+  aprsota.Position:
+    properties:
+      lat:
+        type: number
+      lon:
+        type: number
+    type: object
+  aprsota.QSOEntry:
+    properties:
+      base_call:
+        type: string
+      distance_km:
+        type: number
+      grid:
+        type: string
+      id:
+        type: integer
+      my_grid:
+        type: string
+      role:
+        description: '"chase" | "host"'
+        type: string
+      station:
+        type: string
+      text:
+        type: string
+      worked_at:
+        type: string
+    type: object
+  aprsota.Reference:
+    properties:
+      code:
+        type: string
+      kind:
+        type: string
+    type: object
+  aprsota.Scoreboard:
+    properties:
+      callsign:
+        type: string
+      computed_at:
+        type: string
+      rows:
+        items:
+          $ref: '#/definitions/aprsota.ScoreboardRow'
+        type: array
+      windows:
+        items:
+          $ref: '#/definitions/aprsota.ScoreboardWindow'
+        type: array
+    type: object
+  aprsota.ScoreboardBoard:
+    properties:
+      measure:
+        type: string
+      name:
+        type: string
+      slug:
+        type: string
+      unit:
+        type: string
+      url:
+        type: string
+    type: object
+  aprsota.ScoreboardCell:
+    properties:
+      rank:
+        type: integer
+      value:
+        type: integer
+    type: object
+  aprsota.ScoreboardRow:
+    properties:
+      board:
+        $ref: '#/definitions/aprsota.ScoreboardBoard'
+      cells:
+        items:
+          $ref: '#/definitions/aprsota.ScoreboardCell'
+        type: array
+    type: object
+  aprsota.ScoreboardWindow:
+    properties:
+      from:
+        type: string
+      kind:
+        type: string
+      to:
+        type: string
+    type: object
+  aprsota.Snapshot:
+    properties:
+      api_last_error:
+        type: string
+      api_last_sync_at:
+        type: string
+      awards:
+        items:
+          $ref: '#/definitions/aprsota.AwardEntry'
+        type: array
+      config:
+        $ref: '#/definitions/aprsota.ConfigView'
+      cooldowns:
+        additionalProperties:
+          type: integer
+        type: object
+      feed:
+        items:
+          $ref: '#/definitions/aprsota.FeedEntry'
+        type: array
+      ops:
+        items:
+          $ref: '#/definitions/aprsota.OpView'
+        type: array
+      ops_source:
+        description: '"none" | "rf" | "api" | "both"'
+        type: string
+      ops_updated_at:
+        type: string
+      our_call:
+        type: string
+      state:
+        $ref: '#/definitions/aprsota.State'
+      stats:
+        $ref: '#/definitions/aprsota.Stats'
+      unread_count:
+        type: integer
+    type: object
+  aprsota.Stamp:
+    properties:
+      kind:
+        type: string
+      label:
+        type: string
+      points:
+        type: integer
+      role:
+        type: string
+      title:
+        type: string
+    type: object
+  aprsota.State:
+    properties:
+      awaiting_beacon:
+        type: string
+      chasers:
+        items:
+          type: string
+        type: array
+      chasing:
+        type: string
+      chasing_since:
+        type: string
+      host_description:
+        type: string
+      host_started_at:
+        type: string
+      host_until:
+        type: string
+      hosting:
+        type: boolean
+      op_end:
+        additionalProperties:
+          type: string
+        type: object
+      op_since:
+        additionalProperties:
+          type: string
+        type: object
+      worked:
+        additionalProperties:
+          type: string
+        type: object
+    type: object
+  aprsota.Stats:
+    properties:
+      chased:
+        type: integer
+      furthest:
+        $ref: '#/definitions/aprsota.QSOEntry'
+      hosted:
+        type: integer
+      today:
+        type: integer
+      total:
+        type: integer
+      unique_stations:
+        type: integer
+    type: object
+  aprsota.Totals:
+    properties:
+      computed_at:
+        type: string
+      ops_hosted:
+        type: integer
+      points:
+        type: integer
+      qsos:
+        type: integer
+    type: object
+  aprsota.Water:
+    properties:
+      kind:
+        type: string
+      name:
+        type: string
     type: object
   configstore.Referrer:
     properties:
@@ -683,6 +1280,47 @@ definitions:
       id:
         type: integer
       listen_addr:
+        type: string
+    type: object
+  dto.AprsOtaBeaconRequest:
+    properties:
+      beacon_id:
+        type: integer
+    type: object
+  dto.AprsOtaCommandRequest:
+    properties:
+      text:
+        type: string
+      via:
+        type: string
+    type: object
+  dto.AprsOtaConfigRequest:
+    properties:
+      api_base_url:
+        type: string
+      api_token:
+        type: string
+      auto_beacon:
+        type: boolean
+      beacon_id:
+        type: integer
+      clear_token:
+        type: boolean
+      default_via:
+        type: string
+    type: object
+  dto.AprsOtaQSOsResponse:
+    properties:
+      qsos:
+        items:
+          $ref: '#/definitions/aprsota.QSOEntry'
+        type: array
+      stats:
+        $ref: '#/definitions/aprsota.Stats'
+    type: object
+  dto.AprsOtaValidateTokenRequest:
+    properties:
+      api_token:
         type: string
     type: object
   dto.ArgSpec:
@@ -2672,6 +3310,10 @@ definitions:
       DirIS: APRS-IS upload/download (iGate)
       DirRX: heard on the air
       DirTX: transmitted by us
+    x-enum-descriptions:
+      - heard on the air
+      - transmitted by us
+      - APRS-IS upload/download (iGate)
     x-enum-varnames:
       - DirRX
       - DirTX
@@ -2893,6 +3535,7 @@ definitions:
         description: PathPositions lists [lat, lon] pairs resolved for H-bit digipeaters in Path; zero pair when position is unknown.
         items:
           items:
+            format: float64
             type: number
           type: array
         type: array
@@ -2959,6 +3602,7 @@ definitions:
         description: PathPositions lists [lat, lon] pairs resolved for H-bit digipeaters in Path; zero pair when position is unknown.
         items:
           items:
+            format: float64
             type: number
           type: array
         type: array
@@ -3307,6 +3951,8 @@ tags:
     description: 'On-air remote command/webhook execution: action definitions, OTP credentials, listener addressees, audit log, and operator test-fire.'
   - name: remote-actions
     description: 'Outbound Actions: operator-curated macros plus remote-station TOTP credentials used to fire @@<otp>#<action> invocations from inside Messages.'
+  - name: aprs-ota
+    description: 'APRS On The Air (aprsota.org): RF bot control, live ops, logbook, ADIF export, and optional HTTP API proxy.'
   - name: auth
     description: Session login, logout, and first-user setup.
   - name: version
@@ -3717,6 +4363,502 @@ paths:
       summary: Update AGW config
       tags:
         - agw
+  /aprsota/api/operators/{callsign}:
+    get:
+      operationId: getAprsOtaOperator
+      parameters:
+        - description: Operator callsign
+          in: path
+          name: callsign
+          required: true
+          type: string
+      produces:
+        - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/aprsota.OperatorProfile'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/webtypes.ErrorResponse'
+        "412":
+          description: Precondition Failed
+          schema:
+            $ref: '#/definitions/webtypes.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/webtypes.ErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/webtypes.ErrorResponse'
+      security:
+        - CookieAuth: []
+      summary: Get APRS OTA operator profile
+      tags:
+        - aprs-ota
+  /aprsota/api/operators/{callsign}/ops/{number}:
+    get:
+      operationId: getAprsOtaOpDetail
+      parameters:
+        - description: Host callsign
+          in: path
+          name: callsign
+          required: true
+          type: string
+        - description: Op number
+          in: path
+          name: number
+          required: true
+          type: integer
+      produces:
+        - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/aprsota.OpDetail'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/webtypes.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/webtypes.ErrorResponse'
+        "412":
+          description: Precondition Failed
+          schema:
+            $ref: '#/definitions/webtypes.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/webtypes.ErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/webtypes.ErrorResponse'
+      security:
+        - CookieAuth: []
+      summary: Get APRS OTA op detail
+      tags:
+        - aprs-ota
+  /aprsota/api/operators/{callsign}/scoreboard:
+    get:
+      operationId: getAprsOtaOperatorScoreboard
+      parameters:
+        - description: Operator callsign
+          in: path
+          name: callsign
+          required: true
+          type: string
+      produces:
+        - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/aprsota.Scoreboard'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/webtypes.ErrorResponse'
+        "412":
+          description: Precondition Failed
+          schema:
+            $ref: '#/definitions/webtypes.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/webtypes.ErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/webtypes.ErrorResponse'
+      security:
+        - CookieAuth: []
+      summary: Get APRS OTA operator scoreboard
+      tags:
+        - aprs-ota
+  /aprsota/api/plans:
+    get:
+      operationId: listAprsOtaPlans
+      parameters:
+        - description: Page number
+          in: query
+          name: page
+          type: integer
+        - description: Items per page
+          in: query
+          name: per_page
+          type: integer
+      produces:
+        - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/aprsota.PlanPage'
+        "412":
+          description: Precondition Failed
+          schema:
+            $ref: '#/definitions/webtypes.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/webtypes.ErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/webtypes.ErrorResponse'
+      security:
+        - CookieAuth: []
+      summary: List upcoming planned APRS OTA ops
+      tags:
+        - aprs-ota
+  /aprsota/api/recent:
+    get:
+      operationId: listAprsOtaRecentOps
+      parameters:
+        - description: Page number
+          in: query
+          name: page
+          type: integer
+        - description: Items per page
+          in: query
+          name: per_page
+          type: integer
+      produces:
+        - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/aprsota.OpPage'
+        "412":
+          description: Precondition Failed
+          schema:
+            $ref: '#/definitions/webtypes.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/webtypes.ErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/webtypes.ErrorResponse'
+      security:
+        - CookieAuth: []
+      summary: List recently completed APRS OTA ops
+      tags:
+        - aprs-ota
+  /aprsota/api/refresh:
+    post:
+      operationId: refreshAprsOtaNow
+      produces:
+        - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/aprsota.Snapshot'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/webtypes.ErrorResponse'
+        "412":
+          description: Precondition Failed
+          schema:
+            $ref: '#/definitions/webtypes.ErrorResponse'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/webtypes.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/webtypes.ErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/webtypes.ErrorResponse'
+      security:
+        - CookieAuth: []
+      summary: Refresh live ops from aprsota.org HTTP API
+      tags:
+        - aprs-ota
+  /aprsota/api/validate:
+    post:
+      consumes:
+        - application/json
+      operationId: validateAprsOtaToken
+      parameters:
+        - description: Optional token override
+          in: body
+          name: body
+          schema:
+            $ref: '#/definitions/dto.AprsOtaValidateTokenRequest'
+      produces:
+        - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/aprsota.ClientInfo'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/webtypes.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/webtypes.ErrorResponse'
+        "412":
+          description: Precondition Failed
+          schema:
+            $ref: '#/definitions/webtypes.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/webtypes.ErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/webtypes.ErrorResponse'
+      security:
+        - CookieAuth: []
+      summary: Validate aprsota.org API token
+      tags:
+        - aprs-ota
+  /aprsota/beacon:
+    post:
+      consumes:
+        - application/json
+      operationId: sendAprsOtaBeacon
+      parameters:
+        - description: Optional beacon ID override
+          in: body
+          name: body
+          schema:
+            $ref: '#/definitions/dto.AprsOtaBeaconRequest'
+      produces:
+        - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.BeaconSendResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/webtypes.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/webtypes.ErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/webtypes.ErrorResponse'
+      security:
+        - CookieAuth: []
+      summary: Send confirming position beacon
+      tags:
+        - aprs-ota
+  /aprsota/command:
+    post:
+      consumes:
+        - application/json
+      operationId: sendAprsOtaCommand
+      parameters:
+        - description: Bot command
+          in: body
+          name: body
+          required: true
+          schema:
+            $ref: '#/definitions/dto.AprsOtaCommandRequest'
+      produces:
+        - application/json
+      responses:
+        "202":
+          description: Accepted
+          schema:
+            $ref: '#/definitions/aprsota.FeedEntry'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/webtypes.ErrorResponse'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/webtypes.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/webtypes.ErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/webtypes.ErrorResponse'
+      security:
+        - CookieAuth: []
+      summary: Send APRS OTA bot command
+      tags:
+        - aprs-ota
+  /aprsota/config:
+    get:
+      operationId: getAprsOtaConfig
+      produces:
+        - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/aprsota.ConfigView'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/webtypes.ErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/webtypes.ErrorResponse'
+      security:
+        - CookieAuth: []
+      summary: Get APRS OTA configuration
+      tags:
+        - aprs-ota
+    put:
+      consumes:
+        - application/json
+      operationId: updateAprsOtaConfig
+      parameters:
+        - description: Configuration update
+          in: body
+          name: body
+          required: true
+          schema:
+            $ref: '#/definitions/dto.AprsOtaConfigRequest'
+      produces:
+        - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/aprsota.ConfigView'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/webtypes.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/webtypes.ErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/webtypes.ErrorResponse'
+      security:
+        - CookieAuth: []
+      summary: Update APRS OTA configuration
+      tags:
+        - aprs-ota
+  /aprsota/qsos:
+    get:
+      operationId: listAprsOtaQSOs
+      produces:
+        - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.AprsOtaQSOsResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/webtypes.ErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/webtypes.ErrorResponse'
+      security:
+        - CookieAuth: []
+      summary: List APRS OTA QSOs
+      tags:
+        - aprs-ota
+  /aprsota/qsos/adif:
+    get:
+      operationId: exportAprsOtaADIF
+      parameters:
+        - description: Optional band (e.g. 2m)
+          in: query
+          name: band
+          type: string
+      produces:
+        - text/plain
+      responses:
+        "200":
+          description: OK
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/webtypes.ErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/webtypes.ErrorResponse'
+      security:
+        - CookieAuth: []
+      summary: Export APRS OTA QSOs as ADIF
+      tags:
+        - aprs-ota
+  /aprsota/read:
+    post:
+      operationId: markAprsOtaRead
+      responses:
+        "204":
+          description: No Content
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/webtypes.ErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/webtypes.ErrorResponse'
+      security:
+        - CookieAuth: []
+      summary: Mark APRS OTA feed read
+      tags:
+        - aprs-ota
+  /aprsota/state:
+    get:
+      operationId: getAprsOtaState
+      produces:
+        - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/aprsota.Snapshot'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/webtypes.ErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/webtypes.ErrorResponse'
+      security:
+        - CookieAuth: []
+      summary: Get APRS OTA state
+      tags:
+        - aprs-ota
   /audio-devices:
     get:
       operationId: listAudioDevices
@@ -4130,6 +5272,7 @@ paths:
       operationId: deleteAX25Profile
       parameters:
         - description: Profile ID
+          format: int32
           in: path
           name: id
           required: true
@@ -4150,6 +5293,7 @@ paths:
       operationId: getAX25Profile
       parameters:
         - description: Profile ID
+          format: int32
           in: path
           name: id
           required: true
@@ -4180,6 +5324,7 @@ paths:
       operationId: updateAX25Profile
       parameters:
         - description: Profile ID
+          format: int32
           in: path
           name: id
           required: true
@@ -4221,6 +5366,7 @@ paths:
       operationId: pinAX25Profile
       parameters:
         - description: Profile ID
+          format: int32
           in: path
           name: id
           required: true
@@ -4341,6 +5487,7 @@ paths:
       operationId: deleteAX25Transcript
       parameters:
         - description: Transcript session ID
+          format: int32
           in: path
           name: id
           required: true
@@ -4361,6 +5508,7 @@ paths:
       operationId: getAX25Transcript
       parameters:
         - description: Transcript session ID
+          format: int32
           in: path
           name: id
           required: true

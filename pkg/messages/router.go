@@ -28,6 +28,12 @@ type RouterClock interface {
 	Now() time.Time
 }
 
+// InboundObserver receives a callback when a non-duplicate DM message is
+// persisted by the router (e.g., APRS OTA bot responses).
+type InboundObserver interface {
+	ObserveInboundMessage(ctx context.Context, pkt *aprs.DecodedAPRSPacket, source string, msg *aprs.Message)
+}
+
 type realRouterClock struct{}
 
 func (realRouterClock) Now() time.Time { return time.Now().UTC() }
@@ -64,6 +70,9 @@ type RouterConfig struct {
 	// router constructs a private one from the OurCall/TxSink/etc fields
 	// for backward compatibility with standalone callers (tests).
 	Preflight *Preflight
+	// InboundObserver is an optional hook notified on non-duplicate DM
+	// messages after persistence.
+	InboundObserver InboundObserver
 }
 
 // AutoAckChannel returns the live RF channel ID used for auto-ACKs
@@ -427,6 +436,8 @@ func (r *Router) classify(ctx context.Context, pkt *aprs.DecodedAPRSPacket) {
 			// Fall through — we still want to auto-ACK for DM so the
 			// sender doesn't spin on retries, and we still correlate
 			// any reply-ack.
+		} else if threadKind == ThreadKindDM && r.cfg.InboundObserver != nil {
+			r.cfg.InboundObserver.ObserveInboundMessage(ctx, pkt, source, effMsg)
 		}
 	}
 
