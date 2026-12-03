@@ -8,6 +8,7 @@
   import ServerUpdatedBanner from './components/ServerUpdatedBanner.svelte';
   import { serverVersion } from './lib/stores/server-version.svelte.js';
   import { start as startMessagesTransport } from './lib/messagesTransport.js';
+  import { start as startBulletinsTransport } from './lib/bulletinsTransport.js';
   import { releaseNotes } from './lib/releaseNotesStore.svelte.js';
   import { unitsState } from './lib/settings/units-store.svelte.js';
   import { themeState } from './lib/settings/theme-store.svelte.js';
@@ -38,6 +39,7 @@
   import Terminal from './routes/Terminal.svelte';
   import TerminalTranscripts from './routes/TerminalTranscripts.svelte';
   import Actions from './routes/Actions.svelte';
+  import Bulletins from './routes/Bulletins.svelte';
 
   const baseRoutes = {
     '/login': Login,
@@ -45,6 +47,7 @@
     '/map': LiveMapV2,
     '/messages': Messages,
     '/messages/*': Messages,
+    '/bulletins': Bulletins,
     '/terminal': Terminal,
     '/terminal/transcripts': TerminalTranscripts,
     '/actions': Actions,
@@ -142,6 +145,7 @@
     if (authChecked && !isLoginPage && !messagesTransportStarted) {
       messagesTransportStarted = true;
       startMessagesTransport();
+      startBulletinsTransport();
       // Watch for the server build changing underneath this tab (operator
       // upgraded graywolf) and surface a reload banner. Idempotent.
       serverVersion.start();

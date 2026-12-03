@@ -22,6 +22,7 @@ import (
 	"github.com/chrissnell/graywolf/pkg/ax25"
 	"github.com/chrissnell/graywolf/pkg/ax25conn"
 	"github.com/chrissnell/graywolf/pkg/beacon"
+	"github.com/chrissnell/graywolf/pkg/bulletins"
 	"github.com/chrissnell/graywolf/pkg/callsign"
 	"github.com/chrissnell/graywolf/pkg/clocksync"
 	"github.com/chrissnell/graywolf/pkg/configstore"
@@ -645,6 +646,13 @@ func (a *App) wireServicesInner(ctx context.Context) error {
 		a.beaconSched.SetISSink(newBeaconISSink(ig, a.plog))
 	}
 
+	// --- Bulletins service --------------------------------------------
+	// Constructed before Messages so the bulletin service can be passed
+	// as the BulletinSink in RouterConfig (messages.ServiceConfig).
+	if err := a.wireBulletins(ctx); err != nil {
+		return err
+	}
+
 	// --- Messages service ---------------------------------------------
 	if err := a.wireMessages(ctx); err != nil {
 		return err
@@ -735,6 +743,10 @@ func (a *App) wireServicesInner(ctx context.Context) error {
 		a.bridgeComponent(),
 		a.agwComponent(),
 		a.igateComponent(),
+		// bulletins runs after igate (shares TxSink) and before messages
+		// so that wireBulletins has already set a.bulletinSvc before
+		// wireMessages passes it as BulletinSink in RouterConfig.
+		a.bulletinsComponent(),
 		// messages runs after igate (sender needs IGateLineSender) and
 		// after the bridge fan-out is spun up (Router is already in the
 		// outputs slice). It runs BEFORE http so handlers see a fully
@@ -1129,12 +1141,73 @@ func (a *App) wireMessages(ctx context.Context) error {
 		OurCall:       ourCall,
 		ChannelModes:  a.store,
 		LocalTxRing:   a.msgLocalRing, // shared with iGate.Config.LocalOrigin
+		BulletinSink:  a.bulletinSvc,
 	})
 	if err != nil {
 		return fmt.Errorf("messages service init: %w", err)
 	}
 	a.msgSvc = svc
 	return nil
+}
+
+// wireBulletins constructs the bulletins.Service. Failure is non-fatal:
+// a.bulletinSvc stays nil, the messages router drops BLN* packets
+// silently, and the webapi handlers return 503.
+//
+// Ordering: must run BEFORE wireMessages because wireMessages passes
+// a.bulletinSvc as the BulletinSink in messages.ServiceConfig.
+func (a *App) wireBulletins(ctx context.Context) error {
+	ourCall := func() string {
+		c, err := a.store.ResolveStationCallsign(context.Background())
+		if err != nil {
+			return ""
+		}
+		return c
+	}
+	var configured uint32
+	if mc, err := a.store.GetMessagesConfig(ctx); err == nil && mc != nil {
+		configured = mc.TxChannel
+	}
+	txChannel := a.resolveTxChannel(ctx, configured)
+	txPath := "WIDE1-1,WIDE2-1"
+	if prefs, err := a.store.GetMessagePreferences(ctx); err == nil && prefs != nil && prefs.DefaultPath != "" {
+		txPath = prefs.DefaultPath
+	}
+	svc, err := bulletins.NewService(bulletins.ServiceConfig{
+		DB:          a.store.DB(),
+		TxSink:      a.gov,
+		IGateSender: a.igateLineSender,
+		OurCall:     ourCall,
+		TxChannel:   txChannel,
+		Path:        txPath,
+		Logger:      a.logger.With("component", "bulletins"),
+	})
+	if err != nil {
+		a.logger.Error("bulletins service init", "err", err)
+		return nil
+	}
+	a.bulletinSvc = svc
+	return nil
+}
+
+// bulletinsComponent manages the bulletins.Service lifecycle within
+// the startOrder component chain.
+func (a *App) bulletinsComponent() namedComponent {
+	return namedComponent{
+		name: "bulletins",
+		start: func(ctx context.Context) error {
+			if a.bulletinSvc != nil {
+				a.bulletinSvc.Start(ctx)
+			}
+			return nil
+		},
+		stop: func(_ context.Context) error {
+			if a.bulletinSvc != nil {
+				a.bulletinSvc.Stop()
+			}
+			return nil
+		},
+	}
 }
 
 // wireActions constructs the actions.Service. Construction is
@@ -1435,6 +1508,9 @@ func (a *App) wireHTTP(ctx context.Context) error {
 	}
 	if a.msgSvc != nil {
 		apiSrv.SetMessagesService(a.msgSvc)
+	}
+	if a.bulletinSvc != nil {
+		apiSrv.SetBulletinService(a.bulletinSvc)
 	}
 	if a.messagesReload != nil {
 		apiSrv.SetMessagesReload(a.messagesReload)

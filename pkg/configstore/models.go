@@ -877,6 +877,31 @@ type MessageCounter struct {
 	UpdatedAt time.Time `json:"-"`
 }
 
+// Bulletin is an APRS bulletin or announcement (BLN0-9 or BLNA-Z).
+// Managed by migration 31 (bulletins_table) and excluded from AutoMigrate.
+type Bulletin struct {
+	ID             uint64         `gorm:"primaryKey;autoIncrement" json:"id"`
+	Direction      string         `gorm:"size:3;not null;default:'in'" json:"direction"` // "in" | "out"
+	Slot           string         `gorm:"size:5;not null" json:"slot"`                   // "BLN0".."BLNZ"
+	FromCall       string         `gorm:"size:9;not null" json:"from_call"`
+	Text           string         `gorm:"size:200;not null;default:''" json:"text"`
+	Source         string         `gorm:"size:2" json:"source"` // "rf" | "is" (inbound)
+	Channel        uint32         `gorm:"not null;default:0" json:"channel,omitempty"`
+	RawTNC2        string         `gorm:"column:raw_tnc2;size:512" json:"raw_tnc2,omitempty"`
+	IsAnnouncement bool           `gorm:"not null;default:false" json:"is_announcement"` // true for BLNA-Z
+	ExpiresAt      *time.Time     `json:"expires_at,omitempty"`                          // inbound TTL
+	NextSendAt     *time.Time     `json:"next_send_at,omitempty"`                        // outbound scheduler
+	SendCount      uint32         `gorm:"not null;default:0" json:"send_count"`
+	MaxSends       uint32         `gorm:"not null;default:12" json:"max_sends"`               // 12 bulletins, 96 announcements
+	IntervalMins   uint32         `gorm:"not null;column:interval_mins" json:"interval_mins"` // 0=burst-only, 1-20=stable rate; set at compose time
+	Unread         bool           `gorm:"not null;default:true" json:"unread"`
+	CreatedAt      time.Time      `json:"created_at"`
+	UpdatedAt      time.Time      `json:"updated_at"`
+	DeletedAt      gorm.DeletedAt `gorm:"index" json:"-"`
+}
+
+func (Bulletin) TableName() string { return "bulletins" }
+
 // MessagePreferences is a singleton (id=1) holding operator-level
 // messaging preferences. Seeded at migrate-time with defaults if no row
 // exists. See plan Phase 3 for semantics.
