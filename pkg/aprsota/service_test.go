@@ -53,6 +53,11 @@ func openTestOTADB(t *testing.T) *gorm.DB {
 	if err != nil {
 		t.Fatalf("open sqlite: %v", err)
 	}
+	sqlDB, err := db.DB()
+	if err != nil {
+		t.Fatalf("db.DB: %v", err)
+	}
+	sqlDB.SetMaxOpenConns(1)
 	stmts := []string{
 		`CREATE TABLE aprs_ota_config (
 			id INTEGER PRIMARY KEY CHECK (id = 1),
@@ -119,7 +124,7 @@ func TestServiceHostAndChaseEndToEnd(t *testing.T) {
 	now := time.Date(2026, 12, 2, 20, 0, 0, 0, time.UTC)
 	db := openTestOTADB(t)
 	sender := &fakeMsgSender{}
-	var sentBeaconIDs []uint32
+	sentBeaconIDs := make(chan uint32, 4)
 
 	svc, err := NewService(ServiceConfig{
 		DB:       db,
@@ -129,7 +134,7 @@ func TestServiceHostAndChaseEndToEnd(t *testing.T) {
 			{ID: 1, Type: "position", Enabled: true, SendPath: "rf_only"},
 		}},
 		BeaconSendNow: func(_ context.Context, id uint32) error {
-			sentBeaconIDs = append(sentBeaconIDs, id)
+			sentBeaconIDs <- id
 			return nil
 		},
 		Now: func() time.Time { return now },
@@ -153,8 +158,9 @@ func TestServiceHostAndChaseEndToEnd(t *testing.T) {
 	// 2. Inbound beacon prompt + on_air + chaser + QSL.
 	svc.ObserveInboundMessage(context.Background(), &aprs.DecodedAPRSPacket{Direction: aprs.DirectionRF}, "OTA",
 		&aprs.Message{Addressee: "KV4S-7", Text: "Send a position report within 5 minutes to go on the air"})
-	time.Sleep(50 * time.Millisecond)
-	if len(sentBeaconIDs) == 0 {
+	select {
+	case <-sentBeaconIDs:
+	case <-time.After(time.Second):
 		t.Fatal("expected auto confirming beacon to fire")
 	}
 
