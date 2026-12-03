@@ -2470,6 +2470,12 @@ export interface components {
             latitude?: number;
             longitude?: number;
             messaging?: boolean;
+            /**
+             * @description MicEMessageCode is the Mic-E status/message code, only meaningful
+             *     when position_format is mic_e. One of off_duty (default), en_route,
+             *     in_service, returning, committed, special, priority, emergency.
+             */
+            mic_e_message_code?: string;
             object_name?: string;
             overlay?: string;
             path?: string;
@@ -2516,6 +2522,7 @@ export interface components {
             latitude?: number;
             longitude?: number;
             messaging?: boolean;
+            mic_e_message_code?: string;
             object_name?: string;
             overlay?: string;
             path?: string;
@@ -3740,6 +3747,8 @@ export interface components {
             channel?: number;
             /** @description Comment is the free-form comment field from the most recent packet. */
             comment?: string;
+            /** @description Device is APRS device identification (manufacturer, model) inferred from the most recent packet's TOCALL (or Mic-E manufacturer byte as a fallback); omitted when unknown. */
+            device?: components["schemas"]["aprs.DeviceInfo"];
             /** @description Direction indicates the source of the most recent packet: "RX" (heard on air), "TX" (sent by us), or "IS" (APRS-IS). */
             direction?: string;
             /** @description Gated is true when the most recent packet reached us as Internet-to-RF gated traffic (the inner packet of a third-party gate) rather than heard directly on RF. */
@@ -3765,6 +3774,20 @@ export interface components {
             positions?: components["schemas"]["webapi.StationPosDTO"][];
             /** @description Source is the originating station's callsign for an object/item — the station that created and transmitted it, which may differ from the digipeater that relayed it. Empty for regular stations, where Callsign already is the source. */
             source?: string;
+            /**
+             * @description StatusCode is the Mic-E message code (APRS101 ch 10 table 8) from the most
+             *     recent packet: 0 = Emergency, 1 = Priority, 2 = Special, 3 = Committed,
+             *     4 = Returning, 5 = In Service, 6 = En Route, 7 = Off Duty, or -1 when no
+             *     status is known. Deliberately NOT omitempty -- 0 is a meaningful value
+             *     (Emergency), so omitting zero values would silently hide it.
+             */
+            status_code?: number;
+            /**
+             * @description StatusText is the label for StatusCode ("Emergency", "Priority", ...) when
+             *     it came from a Mic-E packet, or the raw free-form text of a '>' status
+             *     report when there's no Mic-E code to classify it. Empty when unknown.
+             */
+            status_text?: string;
             /** @description SymbolCode is the APRS symbol code character within the selected table. */
             symbol_code?: string;
             /** @description SymbolTable is the APRS symbol table character ("/" primary, "\\" alternate, or an overlay char). */
@@ -3953,6 +3976,13 @@ export interface components {
             raw?: number[];
             /** @description Source identifies the subsystem that produced this entry: "kiss", "agw", "digi", "igate-tx", "beacon", "modem", or "igate-is". */
             source?: string;
+            /**
+             * @description StatusText is the Mic-E message label ("Emergency", "Priority", ...;
+             *     APRS101 ch 10 table 8) when this packet is a Mic-E position report,
+             *     or the raw free-form text of a '>' status report (APRS101 ch 16).
+             *     Omitted for packet types that carry neither.
+             */
+            status_text?: string;
             /** @description Timestamp is the UTC RFC3339 time the packet was recorded. */
             timestamp?: string;
             /** @description Type is the APRS packet type (position, message, status, ...) when the payload decoded successfully. */

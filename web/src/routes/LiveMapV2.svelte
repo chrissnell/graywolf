@@ -2114,6 +2114,7 @@
   :global(.stn-hdr) { display: flex; align-items: center; gap: 8px; }
   :global(.stn-call) { color: #d4a040; font-size: 13px; font-weight: 700; }
   :global(.stn-sub) { color: var(--color-text-dim); font-size: 11px; margin-top: 2px; }
+  :global(.stn-device) { color: var(--map-overlay-fg); opacity: 0.75; font-size: 11px; margin-top: 2px; }
   /* Object/item "from CALLSIGN" line: the originating station beneath the
      object name. Sits directly under the title so source reads first,
      distinct from the relay path (.stn-via / .stn-path) shown lower down. */
@@ -2213,6 +2214,8 @@
   :global(.stn-popup .b-rx) { background: rgba(63, 185, 80, 0.15); color: var(--color-success); }
   :global(.stn-popup .b-tx) { background: rgba(210, 153, 34, 0.15); color: var(--color-warning); }
   :global(.stn-popup .b-is) { background: rgba(195, 155, 255, 0.15); color: #c39bff; }
+  :global(.stn-popup .b-emergency) { background: rgba(248, 81, 73, 0.18); color: var(--color-danger, #f85149); }
+  :global(.stn-popup .b-status) { background: rgba(139, 148, 158, 0.18); color: var(--color-text-dim); }
 
   /* Wind barbs -- inline SVG glyph rendered per station by
      wind-barbs.js. The marker is inert so it never steals clicks from
