@@ -29,4 +29,4 @@ Migration 31 (`pkg/configstore/migrate_aprs_ota.go`) creates five tables via raw
 
 - App wiring: `pkg/app/wiring.go` (`wireAprsOta` runs before `wireMessages` so `messages.ServiceConfig.InboundObserver` receives `a.aprsOtaSvc`; `SetMessageSender(a.msgSvc)` binds the outbound path right after `wireMessages`; `apiSrv.SetAprsOtaService` exposes HTTP handlers).
 - REST handlers: `pkg/webapi/aprsota.go`, DTOs in `pkg/webapi/dto/aprsota.go`, `@ID` constants in `pkg/webapi/docs/op_ids.go`.
-- Frontend: `web/src/routes/AprsOta.svelte` (`/aprs-ota`), `web/src/components/aprsota/*`, `web/src/api/aprsota.js`, `web/src/lib/aprsOtaHelpers.js`, `web/src/lib/stores/aprsOta.svelte.js`.
+- Frontend: `web/src/routes/AprsOta.svelte` (`/aprs-ota`), `web/src/components/aprsota/*`, `web/src/api/aprsota.js`, `web/src/lib/aprsOtaHelpers.js`, `web/src/lib/stores/aprsOta.svelte.js` (`App.svelte` starts `aprsOtaStore.startPolling()` at 30s on boot to drive the Sidebar unread indicator).
