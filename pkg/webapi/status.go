@@ -6,6 +6,7 @@ import (
 
 	"github.com/chrissnell/graywolf/pkg/demoseed"
 	"github.com/chrissnell/graywolf/pkg/igate"
+	"github.com/chrissnell/graywolf/pkg/kiss"
 	"github.com/chrissnell/graywolf/pkg/modembridge"
 )
 
@@ -136,30 +137,23 @@ func (s *Server) handleStatus(w http.ResponseWriter, r *http.Request) {
 		if ch.InputDeviceID != nil {
 			sc.InputDeviceID = *ch.InputDeviceID
 		}
-		haveBridgeStats := false
+		var bridgeStats *modembridge.ChannelStats
 		if s.bridge != nil {
 			if stats, ok := s.bridge.GetChannelStats(uint32(ch.ID)); ok {
-				haveBridgeStats = true
-				sc.RxFrames = stats.RxFrames
-				sc.RxBadFCS = stats.RxBadFCS
-				sc.TxFrames = stats.TxFrames
-				sc.DcdState = stats.DcdState
-				sc.AudioPeak = stats.AudioLevelPeak
+				bridgeStats = stats
 			}
 		}
-		// KISS-TNC-backed channels have no Rust modem and thus no
-		// StatusUpdate feeding the bridge cache; fall back to the
-		// KISS manager's per-channel counters so their RX/TX no
-		// longer read a stuck zero (issue #132). RxBadFCS stays 0:
-		// a hardware TNC validates the FCS and never forwards a bad
-		// frame over KISS. The validator forbids a channel being
-		// both modem- and KISS-backed, so this never double-counts.
-		if !haveBridgeStats && s.kissManager != nil {
+		// bridge counts Rust software-modem frames only and kissManager counts
+		// KISS-TNC frames only, so summing never double-counts — even when a
+		// channel still has a default audio device bound alongside a KISS TNC.
+		// RxBadFCS stays 0 for KISS frames because the hardware TNC validates FCS.
+		var kissStats *kiss.ChannelStat
+		if s.kissManager != nil {
 			if ks, ok := s.kissManager.ChannelStats(uint32(ch.ID)); ok {
-				sc.RxFrames = ks.RxFrames
-				sc.TxFrames = ks.TxFrames
+				kissStats = &ks
 			}
 		}
+		mergeChannelStats(&sc, bridgeStats, kissStats)
 		if deviceLevels != nil && ch.InputDeviceID != nil {
 			if dl, ok := deviceLevels[*ch.InputDeviceID]; ok {
 				sc.DevicePeakDBFS = dl.PeakDBFS
@@ -180,6 +174,23 @@ func (s *Server) handleStatus(w http.ResponseWriter, r *http.Request) {
 	}
 
 	writeJSON(w, http.StatusOK, out)
+}
+
+// mergeChannelStats folds software-modem and KISS-TNC counters into sc.
+// The two sources count disjoint transports, so KISS counters add on top of
+// any bridge snapshot even when both exist for the same channel.
+func mergeChannelStats(sc *StatusChannel, bridgeStats *modembridge.ChannelStats, kissStats *kiss.ChannelStat) {
+	if bridgeStats != nil {
+		sc.RxFrames = bridgeStats.RxFrames
+		sc.RxBadFCS = bridgeStats.RxBadFCS
+		sc.TxFrames = bridgeStats.TxFrames
+		sc.DcdState = bridgeStats.DcdState
+		sc.AudioPeak = bridgeStats.AudioLevelPeak
+	}
+	if kissStats != nil {
+		sc.RxFrames += kissStats.RxFrames
+		sc.TxFrames += kissStats.TxFrames
+	}
 }
 
 // newStatusIgateDTO projects an igate.Status into the local wire type.
