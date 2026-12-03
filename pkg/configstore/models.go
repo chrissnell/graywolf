@@ -1084,3 +1084,24 @@ type ActionInvocation struct {
 	ReplyLineCount  int       `gorm:"not null;default:1"`
 	CreatedAt       time.Time `gorm:"index"`
 }
+
+// SyncConfig holds device-local relay credentials and incremental sync
+// cursors (id=1 singleton). AuthToken and Passphrase are never serialized
+// in JSON responses.
+type SyncConfig struct {
+	ID                uint32     `gorm:"primaryKey" json:"-"`
+	Enabled           bool       `gorm:"not null;default:false" json:"enabled"`
+	RelayURL          string     `gorm:"size:256;not null;default:''" json:"relay_url"`
+	AuthToken         string     `gorm:"size:256;not null;default:''" json:"-"`
+	Passphrase        string     `gorm:"size:256;not null;default:''" json:"-"`
+	DeviceID          string     `gorm:"size:64;not null;default:''" json:"device_id"`
+	DeviceName        string     `gorm:"size:64;not null;default:''" json:"device_name"`
+	LastPulledSeq     int64      `gorm:"not null;default:0" json:"last_pulled_seq"`
+	LastPushAt        *time.Time `json:"last_push_at,omitempty"`
+	LastSyncAt        *time.Time `json:"last_sync_at,omitempty"`
+	LastError         string     `gorm:"size:256;not null;default:''" json:"last_error"`
+	SettingsUpdatedAt *time.Time `json:"settings_updated_at,omitempty"`
+	LastSettingsHash  string     `gorm:"size:64;not null;default:''" json:"-"`
+	CreatedAt         time.Time  `json:"-"`
+	UpdatedAt         time.Time  `json:"-"`
+}

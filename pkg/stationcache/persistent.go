@@ -60,6 +60,30 @@ func (p *PersistentCache) Lookup(callsigns []string) map[string]LatLon {
 	return p.mem.Lookup(callsigns)
 }
 
+// ExportRecent snapshots stations heard within maxAge for cross-device sync.
+func (p *PersistentCache) ExportRecent(maxAge time.Duration, maxStations int, maxPosPerStation int) []Station {
+	return p.mem.SnapshotRecent(maxAge, maxStations, maxPosPerStation)
+}
+
+// MergeRemote applies synced remote station entries into the live cache and
+// history DB without writing local direct-RF heatmap events.
+func (p *PersistentCache) MergeRemote(entries []CacheEntry) {
+	if len(entries) == 0 {
+		return
+	}
+	p.mem.MergeEntries(entries)
+
+	p.mu.RLock()
+	hdb := p.hdb
+	p.mu.RUnlock()
+
+	if hdb != nil {
+		if err := hdb.WriteEntries(entries); err != nil {
+			p.logger.Warn("remote history write failed", "err", err)
+		}
+	}
+}
+
 // QueryHeatmap returns aggregated directly-received-packet heat over the
 // window within bbox. Returns an empty result when persistence is disabled.
 func (p *PersistentCache) QueryHeatmap(window time.Duration, bbox BBox) (*HeatmapResult, error) {

@@ -228,6 +228,115 @@ func (c *MemCache) Hydrate(stations map[string]*Station) {
 	c.gen++
 }
 
+// SnapshotRecent returns deep-copied stations heard within maxAge, ordered
+// newest LastHeard first, capped at maxStations and maxPosPerStation.
+func (c *MemCache) SnapshotRecent(maxAge time.Duration, maxStations int, maxPosPerStation int) []Station {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+
+	cutoff := time.Now().Add(-maxAge)
+	var out []Station
+	for _, s := range c.stations {
+		if s.LastHeard.Before(cutoff) || len(s.Positions) == 0 {
+			continue
+		}
+		cp := snapshotStation(s)
+		if maxPosPerStation > 0 && len(cp.Positions) > maxPosPerStation {
+			cp.Positions = cp.Positions[:maxPosPerStation]
+		}
+		out = append(out, cp)
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].LastHeard.After(out[j].LastHeard) })
+	if maxStations > 0 && len(out) > maxStations {
+		out = out[:maxStations]
+	}
+	return out
+}
+
+// MergeEntries folds synced remote entries into the in-memory cache without
+// letting older remote metadata overwrite newer local observations.
+func (c *MemCache) MergeEntries(entries []CacheEntry) {
+	if len(entries) == 0 {
+		return
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.gen++
+
+	for i := range entries {
+		e := &entries[i]
+		if e.Killed || !e.HasPos {
+			continue
+		}
+		ts := e.Timestamp
+		if ts.IsZero() {
+			ts = time.Now().UTC()
+		}
+
+		s, exists := c.stations[e.Key]
+		if !exists {
+			s = &Station{
+				Key:      e.Key,
+				Callsign: e.Callsign,
+				IsObject: e.IsObject,
+			}
+			c.stations[e.Key] = s
+		}
+		if ts.After(s.LastHeard) || s.LastHeard.IsZero() {
+			updateMetadata(s, e, ts)
+		} else {
+			if e.Symbol != [2]byte{} && s.Symbol == [2]byte{} {
+				s.Symbol = e.Symbol
+			}
+			if e.Source != "" && s.Source == "" {
+				s.Source = e.Source
+			}
+			if e.Weather != nil && s.Weather == nil {
+				s.Weather = e.Weather
+			}
+			if isDirectRF(e.Direction, e.Hops) && ts.After(s.LastDirectHeard) {
+				s.LastDirectHeard = ts
+			}
+		}
+
+		newPos := Position{
+			Lat:       e.Lat,
+			Lon:       e.Lon,
+			Alt:       e.Alt,
+			HasAlt:    e.HasAlt,
+			Speed:     e.Speed,
+			Course:    e.Course,
+			HasCourse: e.HasCourse,
+			Via:       e.Via,
+			Path:      append([]string(nil), e.Path...),
+			Hops:      e.Hops,
+			Direction: e.Direction,
+			Gated:     e.Gated,
+			Channel:   e.Channel,
+			Comment:   e.Comment,
+			Timestamp: ts,
+		}
+		if len(s.Positions) == 0 {
+			s.Positions = []Position{newPos}
+		} else if !positionMoved(s.Positions[0], newPos) {
+			mergeReception(&s.Positions[0], e)
+			if ts.After(s.Positions[0].Timestamp) {
+				s.Positions[0].Timestamp = ts
+				if e.Comment != "" {
+					s.Positions[0].Comment = e.Comment
+				}
+			}
+		} else if idx := duplicateFix(s.Positions, newPos); idx >= 0 {
+			mergeReception(&s.Positions[idx], e)
+		} else {
+			insertPositionByTime(&s.Positions, newPos)
+			if len(s.Positions) > MaxTrailLen {
+				s.Positions = s.Positions[:MaxTrailLen]
+			}
+		}
+	}
+}
+
 // Close signals the pruning goroutine to exit.
 func (c *MemCache) Close() {
 	close(c.done)

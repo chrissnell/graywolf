@@ -1,12 +1,12 @@
 //go:build android
 
 // Android entry for graywolf. Constructs an app.Config from
-// Service-injected env vars (no flags, no signal.Notify -- the
-// Android Service owns the process lifecycle), connects to the
-// Kotlin PlatformServer for a Hello handshake, then runs
-// app.New(cfg).Run(ctx). The HTTP listener gets a per-launch
-// bearer-token middleware (invariant N7); a readiness "\n" is
-// written to stdout once the listener is bound so the Kotlin
+// Service-injected env vars (no flags), catches SIGTERM/SIGINT and
+// parent-death stdin EOF so app.Run unwinds gracefully (flushing sync
+// state and DBs), connects to the Kotlin PlatformServer for a Hello
+// handshake, then runs app.New(cfg).Run(ctx). The HTTP listener gets
+// a per-launch bearer-token middleware (invariant N7); a readiness
+// "\n" is written to stdout once the listener is bound so the Kotlin
 // GoLauncher.startAndAwaitReady gate releases.
 package main
 
@@ -17,7 +17,10 @@ import (
 	"log/slog"
 	"net"
 	"os"
+	"os/signal"
 	"strings"
+	"sync"
+	"syscall"
 	"time"
 
 	"github.com/chrissnell/graywolf/pkg/app"
@@ -57,8 +60,24 @@ func main() {
 		logger.Info("graywolf-android: listener_ready")
 	}
 
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer cancel()
+
+	var shutdownDeadlineOnce sync.Once
+	armShutdownDeadline := func(reason string) {
+		cancel()
+		shutdownDeadlineOnce.Do(func() {
+			time.AfterFunc(8*time.Second, func() {
+				logger.Error("graywolf-android: shutdown deadline exceeded; forcing exit", "reason", reason)
+				os.Exit(0)
+			})
+		})
+	}
+
+	go func() {
+		<-ctx.Done()
+		armShutdownDeadline("signal")
+	}()
 
 	// Orphan safety net: if the Android app process dies without the
 	// Service running onDestroy (Force Stop, OOM, OEM killer), nothing
@@ -69,11 +88,7 @@ func main() {
 	// GraywolfService.onTaskRemoved -- handles the clean swipe case; this
 	// covers the hard kills onDestroy never sees.)
 	go watchParentDeath(os.Stdin, os.Getppid, time.Second, func() {
-		cancel()
-		time.AfterFunc(5*time.Second, func() {
-			logger.Error("graywolf-android: shutdown deadline exceeded after parent death; forcing exit")
-			os.Exit(0)
-		})
+		armShutdownDeadline("parent_death")
 	})
 
 	a := app.New(cfg, logger)
