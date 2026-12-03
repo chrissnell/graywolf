@@ -2344,6 +2344,11 @@ definitions:
         type: string
       enabled:
         type: boolean
+      rf_only:
+        description: |-
+          RFOnly ignores messages from APRS-IS. Omit on update to keep the
+          stored value.
+        type: boolean
     type: object
   dto.TacticalCallsignResponse:
     properties:
@@ -2357,6 +2362,8 @@ definitions:
         type: boolean
       id:
         type: integer
+      rf_only:
+        type: boolean
       updated_at:
         type: string
     type: object

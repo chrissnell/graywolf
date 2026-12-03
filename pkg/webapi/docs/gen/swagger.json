@@ -11306,6 +11306,10 @@
                 },
                 "enabled": {
                     "type": "boolean"
+                },
+                "rf_only": {
+                    "description": "RFOnly ignores messages from APRS-IS. Omit on update to keep the\nstored value.",
+                    "type": "boolean"
                 }
             }
         },
@@ -11326,6 +11330,9 @@
                 },
                 "id": {
                     "type": "integer"
+                },
+                "rf_only": {
+                    "type": "boolean"
                 },
                 "updated_at": {
                     "type": "string"

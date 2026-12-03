@@ -3445,6 +3445,11 @@ export interface components {
             alias?: string;
             callsign?: string;
             enabled?: boolean;
+            /**
+             * @description RFOnly ignores messages from APRS-IS. Omit on update to keep the
+             *     stored value.
+             */
+            rf_only?: boolean;
         };
         "dto.TacticalCallsignResponse": {
             alias?: string;
@@ -3452,6 +3457,7 @@ export interface components {
             created_at?: string;
             enabled?: boolean;
             id?: number;
+            rf_only?: boolean;
             updated_at?: string;
         };
         "dto.TestFireRequest": {
