@@ -177,6 +177,7 @@ func (s *Store) Migrate() error {
 		&AX25SessionProfile{},
 		&AX25TranscriptSession{},
 		&AX25TranscriptEntry{},
+		&SyncConfig{},
 	); err != nil {
 		_ = s.db.Exec("PRAGMA foreign_keys = ON").Error
 		return err

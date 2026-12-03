@@ -33,6 +33,7 @@
   import Preferences from './routes/Preferences.svelte';
   import MapsSettings from './routes/MapsSettings.svelte';
   import StorageSettings from './routes/StorageSettings.svelte';
+  import SyncSettings from './routes/SyncSettings.svelte';
   import MessagesSettings from './routes/MessagesSettings.svelte';
   import Messages from './routes/Messages.svelte';
   import Terminal from './routes/Terminal.svelte';
@@ -65,6 +66,7 @@
     '/preferences': Preferences,
     '/preferences/maps': MapsSettings,
     '/preferences/storage': StorageSettings,
+    '/preferences/sync': SyncSettings,
     '/preferences/messages': MessagesSettings,
     '/about': About,
   };

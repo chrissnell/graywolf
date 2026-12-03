@@ -19,9 +19,14 @@ import android.graphics.drawable.Icon
 import android.hardware.usb.UsbManager
 import android.net.ConnectivityManager
 import android.os.Build
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
 import android.util.Log
+import java.net.HttpURLConnection
 import java.net.Inet6Address
+import java.net.URL
+import java.util.concurrent.atomic.AtomicBoolean
 import com.nw5w.graywolf.BuildConfig
 import com.nw5w.graywolf.audio.AudioPump
 import com.nw5w.graywolf.audio.AudioTxPump
@@ -59,6 +64,9 @@ class GraywolfService : Service() {
     // Set true in onDestroy so the boot worker can bail between steps and undo
     // partial state instead of finishing a boot that's about to be torn down.
     @Volatile private var stopping = false
+    // Guards performUserStop so Stop + swipe-from-Recents never run the
+    // pre-stop sync flush twice.
+    private val stopInFlight = AtomicBoolean(false)
     private var btSerialAdapter: BtSerialAdapter? = null
     private var usbSerialAdapter: UsbSerialAdapter? = null
     private val supervisor = Supervisor(
@@ -72,7 +80,7 @@ class GraywolfService : Service() {
         override fun onReceive(context: Context, intent: Intent) {
             if (intent.action == ACTION_STOP) {
                 Log.i(TAG, "stop action received; shutting down")
-                stopSelf()
+                performUserStop()
             }
         }
     }
@@ -482,8 +490,65 @@ class GraywolfService : Service() {
         // re-enumerate ~2s later) is suppressed in MainActivity rather than
         // silently reviving the station the operator just dismissed.
         MainActivity.markUserStopped(this)
-        stopSelf()
+        performUserStop()
         super.onTaskRemoved(rootIntent)
+    }
+
+    private fun performUserStop() {
+        if (!stopInFlight.compareAndSet(false, true)) return
+        val shouldFlush = goListenerReady && goLauncher != null
+        stopping = true
+        goListenerReady = false
+        if (!shouldFlush) {
+            stopSelf()
+            return
+        }
+        // Push pending encrypted-sync changes before teardown. Runs off the
+        // main thread so a slow or offline network can never ANR; the Go side
+        // returns immediately when sync is disabled.
+        showStoppingNotification()
+        val mainHandler = Handler(Looper.getMainLooper())
+        thread(start = true, isDaemon = true, name = "graywolf-stop-sync") {
+            try {
+                val ok = flushSyncBeforeStop(readTimeoutMs = 7_000)
+                Log.i(TAG, "pre-stop sync flush ok=$ok")
+            } catch (t: Throwable) {
+                Log.w(TAG, "pre-stop sync flush failed", t)
+            } finally {
+                mainHandler.post { stopSelf() }
+            }
+        }
+    }
+
+    private fun flushSyncBeforeStop(readTimeoutMs: Int): Boolean {
+        val conn = (URL("http://127.0.0.1:8080/api/sync/flush").openConnection() as HttpURLConnection).apply {
+            requestMethod = "POST"
+            connectTimeout = 2_000
+            readTimeout = readTimeoutMs
+            doOutput = true
+            setFixedLengthStreamingMode(0)
+            val token = (application as GraywolfApp).bearerToken
+            if (token.isNotBlank()) {
+                setRequestProperty("Authorization", "Bearer $token")
+            }
+        }
+        return try {
+            conn.responseCode in 200..299
+        } finally {
+            conn.disconnect()
+        }
+    }
+
+    private fun showStoppingNotification() {
+        val mgr = getSystemService(NotificationManager::class.java) ?: return
+        val notif = Notification.Builder(this, getString(R.string.notification_channel_id))
+            .setContentTitle(getString(R.string.notification_stopping_title))
+            .setContentText(getString(R.string.notification_stopping_text))
+            .setSmallIcon(R.drawable.ic_notification)
+            .setOngoing(true)
+            .setProgress(0, 0, true)
+            .build()
+        mgr.notify(NOTIF_ID, notif)
     }
 
     override fun onDestroy() {

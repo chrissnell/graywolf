@@ -5,4 +5,6 @@
     <string name="notification_title">graywolf running</string>
     <string name="notification_text">RX-only POC-B</string>
     <string name="notification_stop_label">Stop</string>
+    <string name="notification_stopping_title">Graywolf APRS stopping</string>
+    <string name="notification_stopping_text">Syncing before closing…</string>
 </resources>

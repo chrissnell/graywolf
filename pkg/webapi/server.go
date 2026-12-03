@@ -46,6 +46,7 @@ import (
 	"github.com/chrissnell/graywolf/pkg/modembridge"
 	"github.com/chrissnell/graywolf/pkg/packetlog"
 	"github.com/chrissnell/graywolf/pkg/remoteactions"
+	gwsync "github.com/chrissnell/graywolf/pkg/sync"
 	"github.com/chrissnell/graywolf/pkg/updatescheck"
 	"github.com/chrissnell/graywolf/pkg/webapi/dto"
 )
@@ -76,6 +77,7 @@ type Server struct {
 	messagesReload     chan struct{} // signalled when messages preferences or tactical callsigns change
 	updatesReloadCh    chan struct{} // signalled when the updates-check toggle flips so the checker re-evaluates immediately
 	updatesChecker     *updatescheck.Checker
+	syncEngine         *gwsync.Engine
 	mapsAuth           *mapsauth.Client   // client for auth.nw5w.com /register; defaulted in NewServer
 	mapsCache          *mapscache.Manager // PMTiles cache; nil until P2-T5 wires it up — handlers return 503 when nil
 	catalog            *mapscatalog.Cache // download catalog cache; nil until wired — handlers return 503 when nil
@@ -330,6 +332,7 @@ func (s *Server) RegisterRoutes(mux *http.ServeMux) {
 	s.registerRemoteActionsMacros(mux)
 	s.registerRemoteActionsOTP(mux)
 	s.registerStorageUsage(mux)
+	s.registerSync(mux)
 
 	mux.HandleFunc("GET /api/health", s.handleHealth)
 	mux.HandleFunc("GET /api/status", s.handleStatus)
@@ -339,6 +342,9 @@ func (s *Server) RegisterRoutes(mux *http.ServeMux) {
 
 // SetGPSReload installs the channel signalled when GPS config is saved.
 func (s *Server) SetGPSReload(ch chan struct{}) { s.gpsReload = ch }
+
+// SetSyncEngine installs the cross-device encrypted sync engine.
+func (s *Server) SetSyncEngine(e *gwsync.Engine) { s.syncEngine = e }
 
 // SetBeaconReload installs the channel signalled when beacon config is
 // created, updated, or deleted.
