@@ -95,7 +95,10 @@
   onMount(() => {
     refreshIgateStatus();
     const t = setInterval(refreshIgateStatus, 30_000);
-    return () => clearInterval(t);
+    return () => {
+      clearInterval(t);
+      messages.setActiveThread(null);
+    };
   });
 
   const showIgateBanner = $derived(!igateAvailable || !igateConnected);

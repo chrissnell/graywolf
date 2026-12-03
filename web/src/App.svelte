@@ -5,9 +5,14 @@
   import { Platform } from './lib/platform.js';
   import Sidebar from './components/Sidebar.svelte';
   import NewsPopup from './components/NewsPopup.svelte';
+  import NotificationPopup from './components/NotificationPopup.svelte';
   import ServerUpdatedBanner from './components/ServerUpdatedBanner.svelte';
   import { serverVersion } from './lib/stores/server-version.svelte.js';
   import { start as startMessagesTransport } from './lib/messagesTransport.js';
+  import { start as startStationAlertsTransport } from './lib/stationAlertsTransport.js';
+  import { start as startStationNewTransport } from './lib/stationNewTransport.js';
+  import { favoriteStationsStore } from './lib/favoriteStationsStore.svelte.js';
+  import { excludedStationsStore } from './lib/excludedStationsStore.svelte.js';
   import { releaseNotes } from './lib/releaseNotesStore.svelte.js';
   import { unitsState } from './lib/settings/units-store.svelte.js';
   import { themeState } from './lib/settings/theme-store.svelte.js';
@@ -27,6 +32,7 @@
   import Simulation from './routes/Simulation.svelte';
   import PositionLog from './routes/PositionLog.svelte';
   import Logs from './routes/Logs.svelte';
+  import NotificationsLog from './routes/NotificationsLog.svelte';
   import SystemLogs from './routes/SystemLogs.svelte';
   import LiveMapV2 from './routes/LiveMapV2.svelte';
   import About from './routes/About.svelte';
@@ -34,6 +40,7 @@
   import MapsSettings from './routes/MapsSettings.svelte';
   import StorageSettings from './routes/StorageSettings.svelte';
   import MessagesSettings from './routes/MessagesSettings.svelte';
+  import NotificationsSettings from './routes/NotificationsSettings.svelte';
   import Messages from './routes/Messages.svelte';
   import Terminal from './routes/Terminal.svelte';
   import TerminalTranscripts from './routes/TerminalTranscripts.svelte';
@@ -61,11 +68,13 @@
     '/simulation': Simulation,
     '/position-log': PositionLog,
     '/logs': Logs,
+    '/notifications-log': NotificationsLog,
     '/system-logs': SystemLogs,
     '/preferences': Preferences,
     '/preferences/maps': MapsSettings,
     '/preferences/storage': StorageSettings,
     '/preferences/messages': MessagesSettings,
+    '/preferences/notifications': NotificationsSettings,
     '/about': About,
   };
   const routes = (() => {
@@ -142,6 +151,10 @@
     if (authChecked && !isLoginPage && !messagesTransportStarted) {
       messagesTransportStarted = true;
       startMessagesTransport();
+      startStationAlertsTransport();
+      startStationNewTransport();
+      favoriteStationsStore.load();
+      excludedStationsStore.load();
       // Watch for the server build changing underneath this tab (operator
       // upgraded graywolf) and surface a reload banner. Idempotent.
       serverVersion.start();
@@ -163,6 +176,7 @@
   <Router {routes} />
 {:else if authChecked}
   <ServerUpdatedBanner />
+  <NotificationPopup />
   <div class="app-layout">
     <Sidebar />
     <main class="main-content" class:full-bleed={currentPath === '/map' || currentPath === '/messages' || currentPath.startsWith('/messages/')}>

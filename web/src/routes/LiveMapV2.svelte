@@ -35,6 +35,9 @@
   import { fixedPointsStore } from '../lib/map/fixed-points-store.svelte.js';
   import FixedPointDialog from '../lib/map/fixed-point-dialog.svelte';
   import { renderStationPopupHTML } from '../lib/map/popup.js';
+  import { parseFocusHash, sameFocus } from '../lib/map/focus-hash-core.js';
+  import { favoriteStationsStore } from '../lib/favoriteStationsStore.svelte.js';
+  import { excludedStationsStore } from '../lib/excludedStationsStore.svelte.js';
   import { unitsState } from '../lib/settings/units-store.svelte.js';
   import { mapState, MY_POSITION_ZOOM } from '../lib/map/map-store.svelte.js';
   import {
@@ -82,19 +85,24 @@
   // authoritative for the camera so we can fly even to a station that is older
   // than the active time-range and thus never enters the data store.
   const FOCUS_ZOOM = 12;
-  const pendingFocus = parseFocusFromHash();
+  let pendingFocus = $state(parseFocusFromHash());
   let focusPopupDone = false;
+  let focusPopupAttempts = 0;
+  const MAX_FOCUS_POPUP_ATTEMPTS = 8;
 
   function parseFocusFromHash() {
     if (typeof window === 'undefined') return null;
-    const h = window.location.hash || '';
-    const qIdx = h.indexOf('?');
-    if (qIdx < 0) return null;
-    const params = new URLSearchParams(h.slice(qIdx + 1));
-    const lat = parseFloat(params.get('lat'));
-    const lon = parseFloat(params.get('lon'));
-    if (!Number.isFinite(lat) || !Number.isFinite(lon)) return null;
-    return { callsign: params.get('focus') || '', lat, lon };
+    return parseFocusHash(window.location.hash);
+  }
+
+  function handleFocusHashChange() {
+    const next = parseFocusFromHash();
+    if (!next?.callsign || sameFocus(next, pendingFocus)) return;
+    pendingFocus = next;
+    focusPopupDone = false;
+    focusPopupAttempts = 0;
+    didAutoFit = true;
+    mapRef?.easeTo({ center: [next.lon, next.lat], zoom: FOCUS_ZOOM, duration: 600 });
   }
 
   let stationsLayer = null;
@@ -505,7 +513,11 @@
     isMobile = mq.matches;
     const handler = (e) => (isMobile = e.matches);
     mq.addEventListener('change', handler);
-    mqUnsub = () => mq.removeEventListener('change', handler);
+    window.addEventListener('hashchange', handleFocusHashChange);
+    mqUnsub = () => {
+      mq.removeEventListener('change', handler);
+      window.removeEventListener('hashchange', handleFocusHashChange);
+    };
   });
 
   function closePopup() {
@@ -522,9 +534,11 @@
 
     const html = renderStationPopupHTML(station, {
       hasStation: (callsign) => dataStore.stations.has(callsign),
+      isFavorite: favoriteStationsStore.has(station.callsign),
+      isExcluded: excludedStationsStore.has(station.callsign),
     });
 
-    activePopup = new maplibregl.Popup({
+    const thisPopup = new maplibregl.Popup({
       offset: 18,
       maxWidth: '320px',
       className: 'gw-station-popup',
@@ -534,6 +548,7 @@
       .setLngLat([pos.lon, pos.lat])
       .setHTML(html)
       .addTo(map);
+    activePopup = thisPopup;
 
     // Keep the hover path pinned while the popup is open; clear it on close.
     hoverPathLayer?.show(station);
@@ -547,6 +562,26 @@
     const el = activePopup.getElement();
     if (el) {
       el.addEventListener('click', (ev) => {
+        const favBtn = ev.target && ev.target.closest && ev.target.closest('.stn-fav-btn');
+        if (favBtn) {
+          ev.preventDefault();
+          const callsign = favBtn.dataset.callsign;
+          if (!callsign) return;
+          favoriteStationsStore.toggle(callsign).then(() => {
+            if (activePopup === thisPopup) openStationPopup(map, station);
+          });
+          return;
+        }
+        const exclBtn = ev.target && ev.target.closest && ev.target.closest('.stn-exclude-btn');
+        if (exclBtn) {
+          ev.preventDefault();
+          const callsign = exclBtn.dataset.callsign;
+          if (!callsign) return;
+          excludedStationsStore.toggle(callsign).then(() => {
+            if (activePopup === thisPopup) openStationPopup(map, station);
+          });
+          return;
+        }
         const link = ev.target && ev.target.closest && ev.target.closest('.path-link');
         if (!link) return;
         ev.preventDefault();
@@ -1155,9 +1190,16 @@
   $effect(() => {
     const t = dataStore.lastFetchAt;
     if (!pendingFocus?.callsign || !mapRef || !t || focusPopupDone) return;
-    focusPopupDone = true;
     const target = dataStore.stations.get(pendingFocus.callsign);
-    if (target) openStationPopup(mapRef, target);
+    if (target) {
+      focusPopupDone = true;
+      openStationPopup(mapRef, target);
+      return;
+    }
+    focusPopupAttempts += 1;
+    if (focusPopupAttempts >= MAX_FOCUS_POPUP_ATTEMPTS) {
+      focusPopupDone = true;
+    }
   });
 
   function fitToStations() {
@@ -2188,6 +2230,22 @@
     color: var(--color-text);
     text-decoration: none;
     outline: none;
+  }
+  :global(button.stn-fav-btn),
+  :global(button.stn-exclude-btn) {
+    width: 100%;
+    background: none;
+    border: none;
+    font: inherit;
+    text-align: left;
+  }
+  :global(.stn-fav-btn.is-favorite),
+  :global(.stn-fav-btn.is-favorite .stn-action-icon) {
+    color: #e0a72e;
+  }
+  :global(.stn-exclude-btn.is-excluded),
+  :global(.stn-exclude-btn.is-excluded .stn-action-icon) {
+    color: var(--color-danger, #e5534b);
   }
   :global(.stn-weather) { font-size: 12px; }
   :global(.stn-weather-row) {

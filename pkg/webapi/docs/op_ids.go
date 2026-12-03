@@ -201,7 +201,23 @@ const (
 
 // Stations — /api/stations.
 const (
-	OpListStations = "listStations"
+	OpListStations      = "listStations"
+	OpListStationAlerts = "listStationAlerts"
+	OpListStationRoster = "listStationRoster"
+)
+
+// Favorite stations — /api/stations/favorites.
+const (
+	OpListFavoriteStations  = "listFavoriteStations"
+	OpCreateFavoriteStation = "createFavoriteStation"
+	OpDeleteFavoriteStation = "deleteFavoriteStation"
+)
+
+// Excluded stations — /api/stations/exclusions.
+const (
+	OpListExcludedStations  = "listExcludedStations"
+	OpCreateExcludedStation = "createExcludedStation"
+	OpDeleteExcludedStation = "deleteExcludedStation"
 )
 
 // Station config — /api/station/config. Singleton holding the station

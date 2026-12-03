@@ -217,6 +217,15 @@
     }
   });
 
+  // Rebuild the read-tracking IntersectionObserver whenever the rendered
+  // bubble set or active thread changes (e.g. clicking a notification deep-link).
+  $effect(() => {
+    void allBubbles.length;
+    void threadId;
+    if (!scrollEl) return;
+    tick().then(() => rebuildIO());
+  });
+
   // --- IntersectionObserver: mark inbound messages as read on dwell.
   /** @type {Map<number, number>} */
   const dwellStart = new Map();

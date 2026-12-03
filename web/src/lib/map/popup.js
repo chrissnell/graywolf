@@ -14,7 +14,7 @@ import { formatSpeed, formatAltitude } from '../settings/units.js';
 // hasStation(callsign) is an optional predicate used to decide whether a
 // digipeater entry in the path field renders as a clickable .path-link
 // or plain text. Pass null to render every entry as plain text.
-export function renderStationPopupHTML(s, { hasStation = null } = {}) {
+export function renderStationPopupHTML(s, { hasStation = null, isFavorite = false, isExcluded = false } = {}) {
   const pos = s.positions && s.positions[0];
   if (!pos) return '';
 
@@ -99,7 +99,7 @@ export function renderStationPopupHTML(s, { hasStation = null } = {}) {
     html += `<div class="stn-comment">${esc(s.comment)}</div>`;
   }
 
-  const actions = renderStationActionsHTML(s);
+  const actions = renderStationActionsHTML(s, { isFavorite, isExcluded });
   if (actions) {
     html += `<div class="stn-sep"></div>`;
     html += actions;
@@ -158,31 +158,43 @@ const ICON_QRZ = icon(
     '<path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>'
 );
 
-// renderStationActionsHTML(station) -> HTML string (or '' to suppress)
-//
-// Action rows shown for a real heard station: open a direct message thread,
-// view the APRS packet log filtered to this callsign, and a QRZ database
-// lookup. APRS objects/items aren't operators you can work, so they get no
-// actions. Messages and Logs are internal hash routes; QRZ is the one
-// external link (opens in a new tab). Styled to match the map right-click
-// context menu -- icon + label rows with a hover tint (see .stn-action in
-// LiveMapV2.svelte).
-export function renderStationActionsHTML(s) {
+function iconStar(filled) {
+  return (
+    `<svg class="stn-action-icon" xmlns="http://www.w3.org/2000/svg" ` +
+    `width="14" height="14" viewBox="0 0 24 24" fill="${filled ? 'currentColor' : 'none'}" ` +
+    `stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">` +
+    `<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>` +
+    `</svg>`
+  );
+}
+
+const ICON_EXCLUDE = icon(
+  '<path d="M8.7 3A6 6 0 0 1 18 8a21.3 21.3 0 0 0 .6 5"/>' +
+    '<path d="M17 17H3s3-2 3-9a4.67 4.67 0 0 1 .3-1.7"/>' +
+    '<path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>' +
+    '<line x1="2" y1="2" x2="22" y2="22"/>'
+);
+
+export function renderStationActionsHTML(s, { isFavorite = false, isExcluded = false } = {}) {
   const call = s.callsign;
   if (!call || s.is_object) return '';
 
   const upper = call.toUpperCase();
-  // QRZ indexes operators by base callsign, not by APRS SSID, so strip any
-  // "-N" suffix (e.g. W1ABC-9 -> W1ABC) before building the lookup URL.
   const qrzCall = upper.split('-')[0];
   const qrzHref = `https://www.qrz.com/db/${encodeURIComponent(qrzCall)}`;
   const msgHref = `#/messages?thread=${encodeURIComponent('dm:' + upper)}`;
   const logHref = `#/logs?callsign=${encodeURIComponent(upper)}`;
+  const favLabel = isFavorite ? 'Favorited' : 'Favorite';
+  const favCls = isFavorite ? ' is-favorite' : '';
+  const exclLabel = isExcluded ? 'Excluded' : 'Exclude';
+  const exclCls = isExcluded ? ' is-excluded' : '';
 
   let html = `<div class="stn-actions" role="menu">`;
   html += `<a class="stn-action stn-msg-link" role="menuitem" href="${msgHref}">${ICON_MESSAGE}<span class="stn-action-label">Message</span></a>`;
   html += `<a class="stn-action stn-log-link" role="menuitem" href="${logHref}">${ICON_LOGS}<span class="stn-action-label">APRS logs</span></a>`;
   html += `<a class="stn-action stn-qrz-link" role="menuitem" href="${qrzHref}" target="_blank" rel="noopener noreferrer">${ICON_QRZ}<span class="stn-action-label">QRZ</span></a>`;
+  html += `<button type="button" class="stn-action stn-fav-btn${favCls}" role="menuitem" data-callsign="${esc(upper)}" aria-pressed="${isFavorite ? 'true' : 'false'}">${iconStar(isFavorite)}<span class="stn-action-label">${favLabel}</span></button>`;
+  html += `<button type="button" class="stn-action stn-exclude-btn${exclCls}" role="menuitem" data-callsign="${esc(upper)}" aria-pressed="${isExcluded ? 'true' : 'false'}">${ICON_EXCLUDE}<span class="stn-action-label">${exclLabel}</span></button>`;
   html += `</div>`;
   return html;
 }
