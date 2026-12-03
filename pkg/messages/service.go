@@ -75,6 +75,9 @@ type ServiceConfig struct {
 	LocalTxRing *LocalTxRing
 	TacticalSet *TacticalSet
 	EventHub    *EventHub
+	// BulletinSink receives inbound BLN* packets detected by the
+	// Router. Optional: nil means bulletins are silently dropped.
+	BulletinSink BulletinSink
 }
 
 // Service is the top-level messages component. It owns Router,
@@ -216,8 +219,9 @@ func NewService(cfg ServiceConfig) (*Service, error) {
 		BlockedSet:  blockSet,
 		EventHub:    hub,
 		Logger:      logger.With("component", "messages-router"),
-		Clock:       clock,
-		Preflight:   pf,
+		Clock:        clock,
+		Preflight:    pf,
+		BulletinSink: cfg.BulletinSink,
 	})
 	if err != nil {
 		return nil, err
