@@ -991,6 +991,32 @@ func (b *BlockedCallsign) BeforeSave(_ *gorm.DB) error {
 	return nil
 }
 
+// FavoriteStation is one callsign the operator has starred for alerts.
+type FavoriteStation struct {
+	ID        uint32    `gorm:"primaryKey;autoIncrement" json:"id"`
+	Callsign  string    `gorm:"size:9;not null;uniqueIndex" json:"callsign"`
+	Note      string    `gorm:"size:128" json:"note"`
+	CreatedAt time.Time `json:"created_at"`
+}
+
+func (f *FavoriteStation) BeforeSave(_ *gorm.DB) error {
+	f.Callsign = strings.ToUpper(strings.TrimSpace(f.Callsign))
+	return nil
+}
+
+// ExcludedStation is one callsign the operator never wants a new-station alert for.
+type ExcludedStation struct {
+	ID        uint32    `gorm:"primaryKey;autoIncrement" json:"id"`
+	Callsign  string    `gorm:"size:9;not null;uniqueIndex" json:"callsign"`
+	Note      string    `gorm:"size:128" json:"note"`
+	CreatedAt time.Time `json:"created_at"`
+}
+
+func (e *ExcludedStation) BeforeSave(_ *gorm.DB) error {
+	e.Callsign = strings.ToUpper(strings.TrimSpace(e.Callsign))
+	return nil
+}
+
 // Action is one operator-defined trigger. Identified by Name (used as
 // the message keyword). Type switches between command and webhook
 // execution; the type-specific fields are nullable.
