@@ -26,9 +26,12 @@ type UpdatesConfigResponse struct {
 // omitted from the JSON envelope when empty so a "disabled" or "pending"
 // response collapses to a minimal shape.
 type UpdatesStatusResponse struct {
-	Status    string `json:"status"`
-	Current   string `json:"current"`
-	Latest    string `json:"latest,omitempty"`
-	URL       string `json:"url,omitempty"`
-	CheckedAt string `json:"checked_at,omitempty"` // RFC3339, omitted if zero
+	Status      string `json:"status"`
+	Current     string `json:"current"`
+	Latest      string `json:"latest,omitempty"`
+	URL         string `json:"url,omitempty"`
+	AssetName   string `json:"asset_name,omitempty"`
+	DownloadURL string `json:"download_url,omitempty"`
+	CanInstall  bool   `json:"can_install"`
+	CheckedAt   string `json:"checked_at,omitempty"` // RFC3339, omitted if zero
 }

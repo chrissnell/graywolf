@@ -1,6 +1,7 @@
 package webapi
 
 import (
+	"errors"
 	"net/http"
 	"time"
 
@@ -17,6 +18,8 @@ func (s *Server) registerUpdates(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/updates/config", s.getUpdatesConfig)
 	mux.HandleFunc("PUT /api/updates/config", s.updateUpdatesConfig)
 	mux.HandleFunc("GET /api/updates/status", s.getUpdatesStatus)
+	mux.HandleFunc("POST /api/updates/check", s.checkUpdatesNow)
+	mux.HandleFunc("POST /api/updates/install", s.installUpdate)
 }
 
 // getUpdatesConfig returns the current toggle state for the daily
@@ -112,15 +115,58 @@ func (s *Server) getUpdatesStatus(w http.ResponseWriter, _ *http.Request) {
 		})
 		return
 	}
+	writeJSON(w, http.StatusOK, updatesStatusResponse(s.updatesChecker.Snapshot()))
+}
+
+func (s *Server) checkUpdatesNow(w http.ResponseWriter, r *http.Request) {
+	if s.updatesChecker == nil {
+		writeJSON(w, http.StatusOK, dto.UpdatesStatusResponse{
+			Status:  updatescheck.StatusPending,
+			Current: s.version,
+		})
+		return
+	}
+	writeJSON(w, http.StatusOK, updatesStatusResponse(s.updatesChecker.CheckNow(r.Context())))
+}
+
+func (s *Server) installUpdate(w http.ResponseWriter, r *http.Request) {
+	if s.updatesChecker == nil {
+		badRequest(w, "update checker is not initialized")
+		return
+	}
 	snap := s.updatesChecker.Snapshot()
+	if snap.Status != updatescheck.StatusAvailable || snap.DownloadURL == "" {
+		badRequest(w, "no installable update is currently available")
+		return
+	}
+	if !updatescheck.IsAllowedDownloadURL(snap.DownloadURL) {
+		badRequest(w, "disallowed update download URL")
+		return
+	}
+	path, err := downloadAndLaunchUpdate(r.Context(), snap)
+	if err != nil {
+		if errors.Is(err, errInstallUnsupported) {
+			writeJSON(w, http.StatusNotImplemented, map[string]string{"error": err.Error()})
+			return
+		}
+		writeJSON(w, http.StatusBadGateway, map[string]string{"error": err.Error()})
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "path": path})
+}
+
+func updatesStatusResponse(snap updatescheck.Status) dto.UpdatesStatusResponse {
 	resp := dto.UpdatesStatusResponse{
-		Status:  snap.Status,
-		Current: snap.Current,
-		Latest:  snap.Latest,
-		URL:     snap.URL,
+		Status:      snap.Status,
+		Current:     snap.Current,
+		Latest:      snap.Latest,
+		URL:         snap.URL,
+		AssetName:   snap.AssetName,
+		DownloadURL: snap.DownloadURL,
+		CanInstall:  canServerInstallUpdate() && snap.Status == updatescheck.StatusAvailable && snap.DownloadURL != "",
 	}
 	if !snap.CheckedAt.IsZero() {
 		resp.CheckedAt = snap.CheckedAt.UTC().Format(time.RFC3339)
 	}
-	writeJSON(w, http.StatusOK, resp)
+	return resp
 }

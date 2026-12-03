@@ -295,6 +295,118 @@ func TestPathHitsReleasesLatest(t *testing.T) {
 	}
 }
 
+func TestCustomGitHubOwnerOverride(t *testing.T) {
+	origOwner, origRepo := githubOwner, githubRepo
+	t.Cleanup(func() {
+		githubOwner = origOwner
+		githubRepo = origRepo
+	})
+	githubOwner = "chrissnell"
+	githubRepo = "graywolf"
+
+	var gotPath, gotUA string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotPath = r.URL.Path
+		gotUA = r.Header.Get("User-Agent")
+		_, _ = io.WriteString(w, `{"tag_name":"v0.14.15","html_url":"https://github.com/chrissnell/graywolf/releases/tag/v0.14.15"}`)
+	}))
+	defer srv.Close()
+
+	store := &stubStore{cfg: configstore.UpdatesConfig{Enabled: true}}
+	c, _ := newTestChecker(t, "0.14.15", store, srv.URL)
+	c.evaluate(context.Background())
+
+	wantPath := "/repos/chrissnell/graywolf/releases/latest"
+	if gotPath != wantPath {
+		t.Errorf("path: got %q, want %q", gotPath, wantPath)
+	}
+	if !strings.Contains(gotUA, "(+https://github.com/chrissnell/graywolf)") {
+		t.Errorf("User-Agent missing custom repo URL: got %q", gotUA)
+	}
+}
+
+func TestSelectReleaseAsset_AndroidSkipsWearAPK(t *testing.T) {
+	assets := []githubReleaseAsset{
+		{Name: "graywolf-wear-0.14.16.apk", BrowserDownloadURL: "https://github.com/chrissnell/graywolf/releases/download/v0.14.16/graywolf-wear-0.14.16.apk"},
+		{Name: "graywolf-0.14.16.aab", BrowserDownloadURL: "https://github.com/chrissnell/graywolf/releases/download/v0.14.16/graywolf-0.14.16.aab"},
+		{Name: "graywolf-0.14.16.apk", BrowserDownloadURL: "https://github.com/chrissnell/graywolf/releases/download/v0.14.16/graywolf-0.14.16.apk"},
+	}
+	name, url := selectReleaseAsset(assets, "android", "arm64")
+	if name != "graywolf-0.14.16.apk" || !strings.HasSuffix(url, "/graywolf-0.14.16.apk") {
+		t.Fatalf("got (%q, %q), want phone APK", name, url)
+	}
+}
+
+func TestSelectReleaseAsset_WindowsPrefersExeInstaller(t *testing.T) {
+	assets := []githubReleaseAsset{
+		{Name: "graywolf_0.14.16_windows_x86_64.zip", BrowserDownloadURL: "https://github.com/chrissnell/graywolf/releases/download/v0.14.16/graywolf_0.14.16_windows_x86_64.zip"},
+		{Name: "graywolf_0.14.16_Windows_x86_64.exe", BrowserDownloadURL: "https://github.com/chrissnell/graywolf/releases/download/v0.14.16/graywolf_0.14.16_Windows_x86_64.exe"},
+	}
+	name, url := selectReleaseAsset(assets, "windows", "amd64")
+	if name != "graywolf_0.14.16_Windows_x86_64.exe" || !strings.HasSuffix(url, ".exe") {
+		t.Fatalf("got (%q, %q), want Windows .exe installer", name, url)
+	}
+}
+
+func TestNewerTagAvailable_PopulatesAssetDownloadURL(t *testing.T) {
+	srv := httptest.NewServer(fixedHandler(http.StatusOK, `{
+		"tag_name": "v0.14.16",
+		"html_url": "https://github.com/chrissnell/graywolf/releases/tag/v0.14.16",
+		"assets": [
+			{"name": "graywolf-wear-0.14.16.apk", "browser_download_url": "https://github.com/chrissnell/graywolf/releases/download/v0.14.16/graywolf-wear-0.14.16.apk"},
+			{"name": "graywolf-0.14.16.apk", "browser_download_url": "https://github.com/chrissnell/graywolf/releases/download/v0.14.16/graywolf-0.14.16.apk"},
+			{"name": "graywolf_0.14.16_Windows_x86_64.exe", "browser_download_url": "https://github.com/chrissnell/graywolf/releases/download/v0.14.16/graywolf_0.14.16_Windows_x86_64.exe"},
+			{"name": "graywolf_0.14.16_linux_x86_64.tar.gz", "browser_download_url": "https://github.com/chrissnell/graywolf/releases/download/v0.14.16/graywolf_0.14.16_linux_x86_64.tar.gz"},
+			{"name": "graywolf_0.14.16_macOS_arm64.tar.gz", "browser_download_url": "https://github.com/chrissnell/graywolf/releases/download/v0.14.16/graywolf_0.14.16_macOS_arm64.tar.gz"}
+		]
+	}`))
+	defer srv.Close()
+
+	store := &stubStore{cfg: configstore.UpdatesConfig{Enabled: true}}
+	c, _ := newTestChecker(t, "0.14.15", store, srv.URL)
+	got := c.CheckNow(context.Background())
+
+	if got.Status != StatusAvailable {
+		t.Fatalf("status = %q, want %q", got.Status, StatusAvailable)
+	}
+	if got.AssetName == "" || got.DownloadURL == "" {
+		t.Fatalf("expected non-empty AssetName and DownloadURL on host platform; got %+v", got)
+	}
+}
+
+func TestIsAllowedDownloadURL(t *testing.T) {
+	origOwner, origRepo := githubOwner, githubRepo
+	t.Cleanup(func() {
+		githubOwner = origOwner
+		githubRepo = origRepo
+	})
+	githubOwner = "chrissnell"
+	githubRepo = "graywolf"
+
+	good := []string{
+		"https://github.com/chrissnell/graywolf/releases/download/v0.14.16/graywolf-0.14.16.apk",
+		"https://objects.githubusercontent.com/github-production-release-asset-2e65be/file.exe",
+		"https://release-assets.githubusercontent.com/some/path",
+	}
+	for _, u := range good {
+		if !IsAllowedDownloadURL(u) {
+			t.Errorf("expected allowed URL: %s", u)
+		}
+	}
+
+	bad := []string{
+		"http://github.com/chrissnell/graywolf/releases/download/v0.14.16/graywolf-0.14.16.apk",
+		"https://github.com/someone-else/graywolf/releases/download/v0.14.16/evil.exe",
+		"https://evil.example.com/graywolf-0.14.16.apk",
+		"javascript:alert(1)",
+	}
+	for _, u := range bad {
+		if IsAllowedDownloadURL(u) {
+			t.Errorf("expected rejected URL: %s", u)
+		}
+	}
+}
+
 // waitForCalls polls spy.calls until it reaches n or the deadline
 // expires. Preferable to a fixed sleep because it latches the moment
 // the background goroutine's evaluate() completes.

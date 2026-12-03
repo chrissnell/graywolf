@@ -11550,11 +11550,20 @@
         "dto.UpdatesStatusResponse": {
             "type": "object",
             "properties": {
+                "asset_name": {
+                    "type": "string"
+                },
+                "can_install": {
+                    "type": "boolean"
+                },
                 "checked_at": {
                     "description": "RFC3339, omitted if zero",
                     "type": "string"
                 },
                 "current": {
+                    "type": "string"
+                },
+                "download_url": {
                     "type": "string"
                 },
                 "latest": {

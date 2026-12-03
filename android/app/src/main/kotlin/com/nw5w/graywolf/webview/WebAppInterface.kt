@@ -29,6 +29,7 @@ class WebAppInterface(
     private val webView: WebView,
     private val adapter: UsbPttAdapter = UsbPttAdapter,
     private val requestBtPermission: (callbackId: String) -> Unit = {},
+    private val requestUpdateInstall: (downloadUrl: String, version: String, callbackId: String) -> Unit = { _, _, _ -> },
 ) {
     @JavascriptInterface
     fun getBearerToken(): String = tokenProvider()
@@ -98,6 +99,21 @@ class WebAppInterface(
             return
         }
         requestBtPermission(callbackId)
+    }
+
+    /**
+     * Download the release APK from [downloadUrl] and launch Android's package
+     * installer. Reports download percentage via
+     * window.__updateProgress(callbackId, percent) and final status via
+     * window.__updateResult(callbackId, ok, error).
+     */
+    @JavascriptInterface
+    fun installUpdate(downloadUrl: String, version: String, callbackId: String) {
+        if (!WebBridgeIds.CALLBACK_ID_RE.matches(callbackId)) {
+            Log.w(TAG, "rejected invalid update callbackId: $callbackId")
+            return
+        }
+        requestUpdateInstall(downloadUrl.trim(), version.trim(), callbackId)
     }
 
     companion object {

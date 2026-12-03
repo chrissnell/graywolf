@@ -36,11 +36,13 @@ class WebAppInterfaceTest {
         adapter: UsbPttAdapter = UsbPttAdapter,
         token: String = "tok",
         requestBtPermission: (String) -> Unit = {},
+        requestUpdateInstall: (String, String, String) -> Unit = { _, _, _ -> },
     ) = WebAppInterface(
         tokenProvider = { token },
         webView = webView,
         adapter = adapter,
         requestBtPermission = requestBtPermission,
+        requestUpdateInstall = requestUpdateInstall,
     )
 
     // -----------------------------------------------------------------------
@@ -183,6 +185,25 @@ class WebAppInterfaceTest {
         iface(requestBtPermission = { captured += it })
             .requestBluetoothPermission("foo'); alert(1)")
         assertEquals(emptyList<String>(), captured)
+    }
+
+    @Test
+    fun `installUpdate with valid callbackId trims inputs and delegates`() {
+        val calls = mutableListOf<Triple<String, String, String>>()
+        iface(requestUpdateInstall = { url, ver, cb -> calls += Triple(url, ver, cb) })
+            .installUpdate("  https://github.com/chrissnell/graywolf/releases/download/v0.14.16/graywolf-0.14.16.apk ", " 0.14.16 ", "upd-1")
+        assertEquals(
+            listOf(Triple("https://github.com/chrissnell/graywolf/releases/download/v0.14.16/graywolf-0.14.16.apk", "0.14.16", "upd-1")),
+            calls,
+        )
+    }
+
+    @Test
+    fun `installUpdate with malformed callbackId is rejected`() {
+        val calls = mutableListOf<Triple<String, String, String>>()
+        iface(requestUpdateInstall = { url, ver, cb -> calls += Triple(url, ver, cb) })
+            .installUpdate("https://github.com/chrissnell/graywolf/releases/download/v0.14.16/graywolf-0.14.16.apk", "0.14.16", "bad');alert(1)")
+        assertEquals(emptyList<Triple<String, String, String>>(), calls)
     }
 
     // -----------------------------------------------------------------------

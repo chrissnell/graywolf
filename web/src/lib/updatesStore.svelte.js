@@ -24,8 +24,15 @@ export const updates = (() => {
   let current = $state('');
   let latest = $state('');
   let url = $state('');
+  let assetName = $state('');
+  let downloadUrl = $state('');
+  let canInstallServer = $state(false);
   let checkedAt = $state('');
   let loading = $state(false);
+  let checking = $state(false);
+  let installing = $state(false);
+  let installProgress = $state(null);
+  let installError = $state('');
   let error = $state(null);
   // Initialize from localStorage. Any exception on access (Safari
   // private mode, SSR-like environment) falls back to empty string.
@@ -34,8 +41,19 @@ export const updates = (() => {
     catch { return ''; }
   })());
 
-  async function fetchJSON(path) {
-    const res = await fetch(path, { credentials: 'same-origin' });
+  function applyStatusData(data) {
+    status = String(data?.status ?? 'pending');
+    current = String(data?.current ?? '');
+    latest = String(data?.latest ?? '');
+    url = String(data?.url ?? '');
+    assetName = String(data?.asset_name ?? '');
+    downloadUrl = String(data?.download_url ?? '');
+    canInstallServer = Boolean(data?.can_install);
+    checkedAt = String(data?.checked_at ?? '');
+  }
+
+  async function fetchJSON(path, options = {}) {
+    const res = await fetch(path, { credentials: 'same-origin', ...options });
     if (res.status === 401) throw new Error('unauthorized');
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     return res.json();
@@ -46,17 +64,119 @@ export const updates = (() => {
     error = null;
     try {
       const data = await fetchJSON('/api/updates/status');
-      status = String(data?.status ?? 'pending');
-      current = String(data?.current ?? '');
-      latest = String(data?.latest ?? '');
-      url = String(data?.url ?? '');
-      checkedAt = String(data?.checked_at ?? '');
+      applyStatusData(data);
     } catch (e) {
       error = e?.message || String(e);
       // Don't clobber prior-good values on transient failure — mirror
       // the backend checker's retain-last-success policy.
     } finally {
       loading = false;
+    }
+  }
+
+  async function checkNow() {
+    if (checking) return;
+    checking = true;
+    error = null;
+    try {
+      const data = await fetchJSON('/api/updates/check', { method: 'POST' });
+      applyStatusData(data);
+      if (status === 'available' && latest) {
+        toasts.info(`Graywolf v${latest} is available!`);
+      } else if (status === 'current') {
+        toasts.success("You're on the latest version.");
+      } else if (status === 'disabled') {
+        toasts.info('Update checks are disabled.');
+      }
+    } catch (e) {
+      error = e?.message || String(e);
+      toasts.error("Couldn't check for updates.");
+    } finally {
+      checking = false;
+    }
+  }
+
+  function makeUpdateCallbackId() {
+    if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+      return `upd-${crypto.randomUUID().replace(/[^A-Za-z0-9_-]/g, '')}`;
+    }
+    return `upd-${Date.now()}-${Math.floor(Math.random() * 1e6)}`;
+  }
+
+  async function installUpdate() {
+    if (installing || !downloadUrl) return;
+    installing = true;
+    installProgress = null;
+    installError = '';
+    const bridge = globalThis.GraywolfWebInterface;
+    if (bridge && typeof bridge.installUpdate === 'function') {
+      try {
+        await new Promise((resolve, reject) => {
+          const cbId = makeUpdateCallbackId();
+          const prevProg = globalThis.__updateProgress;
+          const progMap = prevProg?._pending ?? new Map();
+          if (!prevProg || !prevProg._pending) {
+            const onProg = (id, pct) => {
+              const fn = progMap.get(id);
+              if (fn) fn(pct);
+            };
+            onProg._pending = progMap;
+            globalThis.__updateProgress = onProg;
+          }
+
+          const prevRes = globalThis.__updateResult;
+          const resMap = prevRes?._pending ?? new Map();
+          if (!prevRes || !prevRes._pending) {
+            const onRes = (id, ok, errMsg) => {
+              progMap.delete(id);
+              const entry = resMap.get(id);
+              if (!entry) return;
+              resMap.delete(id);
+              if (ok) entry.resolve();
+              else entry.reject(new Error(errMsg || 'Update install failed'));
+            };
+            onRes._pending = resMap;
+            globalThis.__updateResult = onRes;
+          }
+
+          progMap.set(cbId, (pct) => {
+            installProgress = typeof pct === 'number' ? pct : null;
+          });
+          resMap.set(cbId, { resolve, reject });
+          try {
+            bridge.installUpdate(downloadUrl, latest || 'latest', cbId);
+          } catch (e) {
+            progMap.delete(cbId);
+            resMap.delete(cbId);
+            reject(e);
+          }
+        });
+      } catch (e) {
+        installError = e?.message || String(e);
+        toasts.error(installError);
+      } finally {
+        installing = false;
+        installProgress = null;
+      }
+      return;
+    }
+
+    try {
+      const res = await fetch('/api/updates/install', {
+        method: 'POST',
+        credentials: 'same-origin',
+      });
+      const body = await res.json().catch(() => null);
+      if (!res.ok) {
+        throw new Error(body?.error || `Install failed (HTTP ${res.status})`);
+      }
+      toasts.success('Update installer launched.');
+    } catch (e) {
+      installError = e?.message || String(e);
+      toasts.error(installError);
+    } finally {
+      installing = false;
+      installProgress = null;
     }
   }
 
@@ -108,8 +228,18 @@ export const updates = (() => {
     get current()           { return current; },
     get latest()            { return latest; },
     get url()               { return url; },
+    get assetName()         { return assetName; },
+    get downloadUrl()       { return downloadUrl; },
+    get canInstall() {
+      return status === 'available' && downloadUrl !== '' &&
+        (typeof globalThis.GraywolfWebInterface?.installUpdate === 'function' || canInstallServer);
+    },
     get checkedAt()         { return checkedAt; },
     get loading()           { return loading; },
+    get checking()          { return checking; },
+    get installing()        { return installing; },
+    get installProgress()   { return installProgress; },
+    get installError()      { return installError; },
     get error()             { return error; },
     get dismissedVersion()  { return dismissedVersion; },
     // Single source of truth for "does anything about updates
@@ -119,6 +249,8 @@ export const updates = (() => {
       return status === 'available' && latest !== '' && latest !== dismissedVersion;
     },
     fetchStatus,
+    checkNow,
+    installUpdate,
     fetchConfig,
     setEnabled,
     dismiss,

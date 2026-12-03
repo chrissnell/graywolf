@@ -259,3 +259,91 @@ type updatesStubStore struct {
 func (s *updatesStubStore) GetUpdatesConfig(_ context.Context) (configstore.UpdatesConfig, error) {
 	return s.cfg, s.err
 }
+
+func TestPostUpdatesCheck_ReturnsAvailableWithAsset(t *testing.T) {
+	srv, _ := newTestServer(t)
+	ghSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = io.WriteString(w, `{
+			"tag_name": "v0.14.16",
+			"html_url": "https://github.com/chrissnell/graywolf/releases/tag/v0.14.16",
+			"assets": [
+				{"name": "graywolf_0.14.16_Windows_x86_64.exe", "browser_download_url": "https://github.com/chrissnell/graywolf/releases/download/v0.14.16/graywolf_0.14.16_Windows_x86_64.exe"},
+				{"name": "graywolf-0.14.16.apk", "browser_download_url": "https://github.com/chrissnell/graywolf/releases/download/v0.14.16/graywolf-0.14.16.apk"},
+				{"name": "graywolf_0.14.16_linux_x86_64.tar.gz", "browser_download_url": "https://github.com/chrissnell/graywolf/releases/download/v0.14.16/graywolf_0.14.16_linux_x86_64.tar.gz"}
+			]
+		}`)
+	}))
+	defer ghSrv.Close()
+
+	checker := updatescheck.NewChecker(
+		"0.14.15",
+		&updatesStubStore{cfg: configstore.UpdatesConfig{Enabled: true}},
+		ghSrv.URL,
+		slog.New(slog.NewTextHandler(io.Discard, nil)),
+	)
+	srv.SetUpdatesChecker(checker)
+
+	mux := http.NewServeMux()
+	srv.RegisterRoutes(mux)
+
+	req := httptest.NewRequest(http.MethodPost, "/api/updates/check", nil)
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
+	}
+	var resp dto.UpdatesStatusResponse
+	if err := json.NewDecoder(rec.Body).Decode(&resp); err != nil {
+		t.Fatal(err)
+	}
+	if resp.Status != updatescheck.StatusAvailable || resp.Latest != "0.14.16" {
+		t.Fatalf("unexpected response: %+v", resp)
+	}
+	if resp.DownloadURL == "" || resp.AssetName == "" {
+		t.Fatalf("expected asset metadata in response: %+v", resp)
+	}
+}
+
+func TestPostUpdatesInstall_RejectsWhenUnavailableOrDisallowed(t *testing.T) {
+	srv, _ := newTestServer(t)
+	ghSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = io.WriteString(w, `{
+			"tag_name": "v0.14.16",
+			"html_url": "https://github.com/chrissnell/graywolf/releases/tag/v0.14.16",
+			"assets": [
+				{"name": "graywolf_0.14.16_Windows_x86_64.exe", "browser_download_url": "https://evil.example.com/graywolf_0.14.16_Windows_x86_64.exe"},
+				{"name": "graywolf_0.14.16_linux_x86_64.tar.gz", "browser_download_url": "https://evil.example.com/graywolf.tar.gz"}
+			]
+		}`)
+	}))
+	defer ghSrv.Close()
+
+	checker := updatescheck.NewChecker(
+		"0.14.15",
+		&updatesStubStore{cfg: configstore.UpdatesConfig{Enabled: true}},
+		ghSrv.URL,
+		slog.New(slog.NewTextHandler(io.Discard, nil)),
+	)
+	srv.SetUpdatesChecker(checker)
+
+	mux := http.NewServeMux()
+	srv.RegisterRoutes(mux)
+
+	// 1) Before any check completes, status is pending -> 400.
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/updates/install", nil))
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("pending install got %d, want 400: %s", rec.Code, rec.Body.String())
+	}
+
+	// 2) After check sees a non-GitHub URL -> 400 disallowed URL.
+	checker.CheckNow(context.Background())
+	rec2 := httptest.NewRecorder()
+	mux.ServeHTTP(rec2, httptest.NewRequest(http.MethodPost, "/api/updates/install", nil))
+	if rec2.Code != http.StatusBadRequest {
+		t.Fatalf("disallowed URL install got %d, want 400: %s", rec2.Code, rec2.Body.String())
+	}
+}

@@ -3533,9 +3533,12 @@ export interface components {
             enabled?: boolean;
         };
         "dto.UpdatesStatusResponse": {
+            asset_name?: string;
+            can_install?: boolean;
             /** @description RFC3339, omitted if zero */
             checked_at?: string;
             current?: string;
+            download_url?: string;
             latest?: string;
             status?: string;
             url?: string;
