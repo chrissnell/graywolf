@@ -333,7 +333,25 @@ jobs:
           path: modem-bin
 
       - name: Install NSIS
-        run: choco install nsis --no-progress -y
+        shell: pwsh
+        run: |
+          $makensis = "C:\Program Files (x86)\NSIS\makensis.exe"
+          for ($i = 1; $i -le 3; $i++) {
+            if (Test-Path $makensis) { break }
+            choco install nsis --no-progress -y
+            if (Test-Path $makensis) { break }
+            if ($i -lt 3) {
+              Write-Warning "choco install nsis attempt $i failed; retrying in 15s..."
+              Start-Sleep -Seconds 15
+            }
+          }
+          if (-not (Test-Path $makensis)) {
+            Write-Warning "Chocolatey NSIS install failed; falling back to winget..."
+            winget install --id NSIS.NSIS -e --silent --accept-package-agreements --accept-source-agreements
+          }
+          if (-not (Test-Path $makensis)) {
+            throw "makensis.exe missing after choco retries and winget fallback"
+          }
 
       - name: Build installer
         shell: pwsh
