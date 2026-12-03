@@ -596,3 +596,49 @@ func TestStationToDTO_LastDirectHeard(t *testing.T) {
 		t.Fatalf("LastDirectHeard not mapped: got %v want %v", dto.LastDirectHeard, direct)
 	}
 }
+
+// TestStationToDTO_StatusEmergencyNotOmitted locks in that status_code
+// is never tagged omitempty: 0 is the Emergency wire code (APRS101 ch
+// 10 table 8), which is also Go's int zero value, so omitempty would
+// silently drop an Emergency station's status_code from the response.
+func TestStationToDTO_StatusEmergencyNotOmitted(t *testing.T) {
+	s := stationcache.Station{
+		Callsign:   "W1EMG-9",
+		StatusCode: 0,
+		StatusText: "Emergency",
+		LastHeard:  time.Now(),
+		Positions: []stationcache.Position{
+			{Lat: 40, Lon: -105, Direction: "RX", Timestamp: time.Now()},
+		},
+	}
+	dto := stationToDTO(s, false, false, nil, time.Now().Add(-time.Hour))
+	body, err := json.Marshal(dto)
+	if err != nil {
+		t.Fatalf("marshal: %v", err)
+	}
+	var raw map[string]any
+	if err := json.Unmarshal(body, &raw); err != nil {
+		t.Fatalf("unmarshal: %v", err)
+	}
+	if _, ok := raw["status_code"]; !ok {
+		t.Fatal("status_code missing from JSON output for an Emergency station (omitempty would drop the 0 value)")
+	}
+	if dto.StatusCode != 0 || dto.StatusText != "Emergency" {
+		t.Errorf("StatusCode/StatusText = %d/%q, want 0/Emergency", dto.StatusCode, dto.StatusText)
+	}
+}
+
+func TestStationToDTO_StatusNoneDefaults(t *testing.T) {
+	s := stationcache.Station{
+		Callsign:   "W1PLAIN",
+		StatusCode: -1,
+		LastHeard:  time.Now(),
+		Positions: []stationcache.Position{
+			{Lat: 40, Lon: -105, Direction: "RX", Timestamp: time.Now()},
+		},
+	}
+	dto := stationToDTO(s, false, false, nil, time.Now().Add(-time.Hour))
+	if dto.StatusCode != -1 || dto.StatusText != "" {
+		t.Errorf("StatusCode/StatusText = %d/%q, want -1/\"\"", dto.StatusCode, dto.StatusText)
+	}
+}

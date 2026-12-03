@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/chrissnell/graywolf/pkg/aprs"
 	"github.com/chrissnell/graywolf/pkg/stationcache"
 )
 
@@ -55,8 +56,20 @@ type StationDTO struct {
 	Channel uint32 `json:"channel"`
 	// Comment is the free-form comment field from the most recent packet.
 	Comment string `json:"comment"`
+	// StatusCode is the Mic-E message code (APRS101 ch 10 table 8) from the most
+	// recent packet: 0 = Emergency, 1 = Priority, 2 = Special, 3 = Committed,
+	// 4 = Returning, 5 = In Service, 6 = En Route, 7 = Off Duty, or -1 when no
+	// status is known. Deliberately NOT omitempty -- 0 is a meaningful value
+	// (Emergency), so omitting zero values would silently hide it.
+	StatusCode int `json:"status_code"`
+	// StatusText is the label for StatusCode ("Emergency", "Priority", ...) when
+	// it came from a Mic-E packet, or the raw free-form text of a '>' status
+	// report when there's no Mic-E code to classify it. Empty when unknown.
+	StatusText string `json:"status_text,omitempty"`
 	// Weather is optional weather telemetry; present only when include=weather is requested and the station reports weather.
 	Weather *WeatherDTO `json:"weather,omitempty"`
+	// Device is APRS device identification (manufacturer, model) inferred from the most recent packet's TOCALL (or Mic-E manufacturer byte as a fallback); omitted when unknown.
+	Device *aprs.DeviceInfo `json:"device,omitempty"`
 }
 
 // StationPosDTO is a single position fix in the station wire format.
@@ -321,6 +334,9 @@ func stationToDTO(s stationcache.Station, isDelta, includeWeather bool, digiPos 
 		Gated:           s.Gated,
 		Channel:         s.Channel,
 		Comment:         s.Comment,
+		StatusCode:      s.StatusCode,
+		StatusText:      s.StatusText,
+		Device:          s.Device,
 	}
 
 	// Positions — delta mode returns only positions[0]
