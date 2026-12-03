@@ -63,6 +63,20 @@
     <div class="banner-body">
       <p class="banner-text">
         <strong>Graywolf v{updates.latest}</strong> is now available.
+        {#if updates.canInstall}
+          <button
+            type="button"
+            class="banner-install"
+            disabled={updates.installing}
+            onclick={() => updates.installUpdate()}
+          >
+            {#if updates.installing}
+              {updates.installProgress !== null ? `Downloading ${updates.installProgress}%…` : 'Downloading…'}
+            {:else}
+              Install update
+            {/if}
+          </button>
+        {/if}
         <a
           href={updates.url}
           target="_blank"
@@ -72,6 +86,9 @@
           View release →
         </a>
       </p>
+      {#if updates.installError}
+        <p class="banner-error">{updates.installError}</p>
+      {/if}
       {#if updates.checkedAt}
         <time datetime={updates.checkedAt} class="sr-only">
           Last checked {relativeTime(updates.checkedAt)}
@@ -137,6 +154,28 @@
     text-decoration: none;
     font-weight: 600;
     white-space: nowrap;
+  }
+  .banner-install {
+    margin-left: 8px;
+    padding: 3px 10px;
+    border-radius: var(--radius, 4px);
+    border: 1px solid var(--accent);
+    background: var(--accent);
+    color: #111;
+    font: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .banner-install:disabled {
+    opacity: 0.65;
+    cursor: default;
+  }
+  .banner-error {
+    margin: 6px 0 0;
+    font-size: 12px;
+    color: var(--color-danger, #f87171);
   }
   .banner-link:hover,
   .banner-link:focus-visible {

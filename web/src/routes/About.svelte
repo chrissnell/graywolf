@@ -49,9 +49,47 @@
       <p class="updates-pending">Checking for updates…</p>
     {:else if updates.status === 'current'}
       <p class="updates-current">You're on the latest version.</p>
-    {:else}
+    {:else if updates.status === 'disabled'}
+      <p class="updates-current">Automatic update checks are disabled.</p>
+    {:else if updates.hasUnseenUpdate}
       <UpdateAvailableBanner />
+    {:else if updates.status === 'available'}
+      <div class="updates-available-inline">
+        <p class="updates-current">
+          <strong>Graywolf v{updates.latest}</strong> is available.
+          {#if updates.url}
+            <a href={updates.url} target="_blank" rel="noopener" class="updates-link">View release →</a>
+          {/if}
+        </p>
+        {#if updates.canInstall}
+          <button
+            type="button"
+            class="updates-btn primary"
+            disabled={updates.installing}
+            onclick={() => updates.installUpdate()}
+          >
+            {#if updates.installing}
+              {updates.installProgress !== null ? `Downloading ${updates.installProgress}%…` : 'Downloading…'}
+            {:else}
+              Install update
+            {/if}
+          </button>
+        {/if}
+        {#if updates.installError}
+          <p class="updates-error">{updates.installError}</p>
+        {/if}
+      </div>
     {/if}
+    <div class="updates-actions">
+      <button
+        type="button"
+        class="updates-btn"
+        disabled={updates.checking || updates.installing}
+        onclick={() => updates.checkNow()}
+      >
+        {updates.checking ? 'Checking…' : 'Check for updates'}
+      </button>
+    </div>
   </section>
 
   <section class="about-section whats-new" aria-labelledby="whats-new-heading">
@@ -117,6 +155,46 @@
     font-size: 13px;
     color: var(--text-muted);
     margin: 0;
+  }
+  .updates-available-inline {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+  }
+  .updates-link {
+    margin-left: 8px;
+    color: var(--accent);
+    text-decoration: none;
+    font-weight: 600;
+  }
+  .updates-actions {
+    margin-top: 10px;
+  }
+  .updates-btn {
+    padding: 5px 12px;
+    border-radius: var(--radius);
+    border: 1px solid var(--border-color);
+    background: var(--bg-secondary);
+    color: var(--text-primary);
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .updates-btn.primary {
+    border-color: var(--accent);
+    background: var(--accent);
+    color: #111;
+  }
+  .updates-btn:disabled {
+    opacity: 0.65;
+    cursor: default;
+  }
+  .updates-error {
+    margin: 0;
+    font-size: 12px;
+    color: var(--color-danger, #f87171);
   }
 
   .notes-list {

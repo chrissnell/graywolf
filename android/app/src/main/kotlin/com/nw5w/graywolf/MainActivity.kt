@@ -18,6 +18,7 @@ import android.os.PowerManager
 import android.provider.Settings
 import android.util.Log
 import com.nw5w.graywolf.usb.UsbPttAdapter
+import com.nw5w.graywolf.update.ApkUpdater
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
@@ -27,6 +28,7 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import com.nw5w.graywolf.webview.WebAppInterface
 import com.nw5w.graywolf.webview.WebBridgeIds
+import org.json.JSONObject
 import java.io.IOException
 
 class MainActivity : Activity() {
@@ -78,6 +80,7 @@ class MainActivity : Activity() {
                     tokenProvider = { (application as GraywolfApp).bearerToken },
                     webView = it,
                     requestBtPermission = ::requestBluetoothPermission,
+                    requestUpdateInstall = ::requestUpdateInstall,
                 ),
                 "GraywolfWebInterface",
             )
@@ -268,6 +271,31 @@ class MainActivity : Activity() {
             Log.d(TAG, "btResult callbackId=$callbackId granted=$granted")
             webView.evaluateJavascript(script, null)
         }
+    }
+
+    private fun requestUpdateInstall(downloadUrl: String, version: String, callbackId: String) {
+        if (!WebBridgeIds.CALLBACK_ID_RE.matches(callbackId)) {
+            Log.w(TAG, "rejected invalid update callbackId: $callbackId")
+            return
+        }
+        ApkUpdater.downloadAndInstall(
+            activity = this,
+            downloadUrl = downloadUrl,
+            version = version,
+            onProgress = { pct ->
+                webView.post {
+                    val script = "window.__updateProgress && window.__updateProgress('$callbackId', $pct)"
+                    webView.evaluateJavascript(script, null)
+                }
+            },
+            onResult = { ok, errMsg ->
+                val quotedErr = JSONObject.quote(errMsg)
+                webView.post {
+                    val script = "window.__updateResult && window.__updateResult('$callbackId', $ok, $quotedErr)"
+                    webView.evaluateJavascript(script, null)
+                }
+            },
+        )
     }
 
     private fun startEverything() {
