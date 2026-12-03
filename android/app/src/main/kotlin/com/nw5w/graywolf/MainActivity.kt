@@ -41,9 +41,11 @@ class MainActivity : Activity() {
     // Last status-bar inset (CSS px) handed to the page as --android-inset-top.
     // Re-applied after each navigation; see applyTopInsetToCss (GH #390).
     private var lastTopInsetCssPx: Int = 0
+    private var pendingHashRoute: String? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        pendingHashRoute = sanitizeHashRoute(intent?.getStringExtra(EXTRA_HASH_ROUTE))
         // If the system auto-relaunched us via USB_DEVICE_ATTACHED right after a
         // deliberate swipe-stop, that "attach" is the radio's USB interfaces
         // (CP2102N/C-Media) re-enumerating when our process released them during
@@ -78,6 +80,23 @@ class MainActivity : Activity() {
                     tokenProvider = { (application as GraywolfApp).bearerToken },
                     webView = it,
                     requestBtPermission = ::requestBluetoothPermission,
+                    onMapFilterPrefsChanged = { rfOnly, directRxOnly ->
+                        saveMapFilterPrefs(this, rfOnly, directRxOnly)
+                    },
+                    onNotificationPrefsChanged = { msg, bln, emg, fav, nw, thresh, wx ->
+                        saveNotificationPrefs(
+                            this,
+                            NotificationPrefs(
+                                messageEnabled = msg,
+                                bulletinEnabled = bln,
+                                stationEmergencyEnabled = emg,
+                                stationFavoriteEnabled = fav,
+                                stationNewEnabled = nw,
+                                stationNewThresholdSecs = thresh,
+                                stationNewIncludeWeather = wx,
+                            ),
+                        )
+                    },
                 ),
                 "GraywolfWebInterface",
             )
@@ -341,13 +360,26 @@ class MainActivity : Activity() {
         webView.loadData(html, "text/html", "utf-8")
     }
 
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        val route = sanitizeHashRoute(intent.getStringExtra(EXTRA_HASH_ROUTE)) ?: return
+        pendingHashRoute = route
+        if (GraywolfService.goListenerReady && ::webView.isInitialized) {
+            pendingHashRoute = null
+            webView.loadUrl("http://127.0.0.1:8080/${route.removePrefix("/")}")
+        }
+    }
+
     private fun startServiceAndAwaitReady() {
         startForegroundService(Intent(this, GraywolfService::class.java))
         val started = System.currentTimeMillis()
         val r = object : Runnable {
             override fun run() {
                 if (GraywolfService.goListenerReady) {
-                    webView.loadUrl("http://127.0.0.1:8080/")
+                    val route = pendingHashRoute?.removePrefix("/") ?: ""
+                    pendingHashRoute = null
+                    webView.loadUrl("http://127.0.0.1:8080/$route")
                     Log.i(TAG, "poc-b: webview_loaded")
                 } else if (System.currentTimeMillis() - started < 30_000) {
                     mainHandler.postDelayed(this, 250)
@@ -361,6 +393,7 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        isForeground = true
         if (!batteryOptIntentChecked) {
             batteryOptIntentChecked = true
             maybeRequestBatteryOptWhitelist()
@@ -401,12 +434,27 @@ class MainActivity : Activity() {
         markBatteryOptWhitelistRequested(this)
     }
 
+    override fun onPause() {
+        isForeground = false
+        super.onPause()
+    }
+
     override fun onDestroy() {
         // The USB-attach suppression path finish()es in onCreate before webView
         // is built, which skips straight here -- guard the lateinit.
         if (::webView.isInitialized) webView.destroy()
         super.onDestroy()
     }
+
+    data class NotificationPrefs(
+        val messageEnabled: Boolean = true,
+        val bulletinEnabled: Boolean = true,
+        val stationEmergencyEnabled: Boolean = true,
+        val stationFavoriteEnabled: Boolean = true,
+        val stationNewEnabled: Boolean = false,
+        val stationNewThresholdSecs: Int = 7200,
+        val stationNewIncludeWeather: Boolean = false,
+    )
 
     companion object {
         private const val TAG = "MainActivity"
@@ -458,6 +506,69 @@ class MainActivity : Activity() {
         fun clearUserStopped(ctx: Context) {
             ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
                 .edit().remove(PREF_USER_STOPPED_AT).apply()
+        }
+
+        const val EXTRA_HASH_ROUTE = "com.nw5w.graywolf.EXTRA_HASH_ROUTE"
+        private const val PREF_RF_ONLY = "map_filter_rf_only"
+        private const val PREF_DIRECT_RX_ONLY = "map_filter_direct_rx_only"
+        private const val PREF_NOTIFY_MSG = "notify_message_enabled"
+        private const val PREF_NOTIFY_BLN = "notify_bulletin_enabled"
+        private const val PREF_NOTIFY_EMG = "notify_station_emergency_enabled"
+        private const val PREF_NOTIFY_FAV = "notify_station_favorite_enabled"
+        private const val PREF_NOTIFY_NEW = "notify_station_new_enabled"
+        private const val PREF_NOTIFY_THRESH = "notify_station_new_threshold_secs"
+        private const val PREF_NOTIFY_WX = "notify_station_new_include_weather"
+
+        @Volatile
+        var isForeground: Boolean = false
+            private set
+
+        private val HASH_ROUTE_PATTERNS = listOf(
+            Regex("^#/messages\\?thread=(dm|tactical):[A-Za-z0-9_.:-]+$"),
+            Regex("^#/bulletins\\?focus=[0-9]+$"),
+            Regex("^#/map\\?focus=[A-Za-z0-9_.:-]+&lat=-?[0-9]+(\\.[0-9]+)?&lon=-?[0-9]+(\\.[0-9]+)?$"),
+        )
+
+        internal fun sanitizeHashRoute(raw: String?): String? =
+            raw?.takeIf { candidate -> HASH_ROUTE_PATTERNS.any { it.matches(candidate) } }
+
+        fun saveNotificationPrefs(ctx: Context, prefs: NotificationPrefs) {
+            ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                .edit()
+                .putBoolean(PREF_NOTIFY_MSG, prefs.messageEnabled)
+                .putBoolean(PREF_NOTIFY_BLN, prefs.bulletinEnabled)
+                .putBoolean(PREF_NOTIFY_EMG, prefs.stationEmergencyEnabled)
+                .putBoolean(PREF_NOTIFY_FAV, prefs.stationFavoriteEnabled)
+                .putBoolean(PREF_NOTIFY_NEW, prefs.stationNewEnabled)
+                .putInt(PREF_NOTIFY_THRESH, prefs.stationNewThresholdSecs.coerceAtLeast(0))
+                .putBoolean(PREF_NOTIFY_WX, prefs.stationNewIncludeWeather)
+                .apply()
+        }
+
+        fun loadNotificationPrefs(ctx: Context): NotificationPrefs {
+            val prefs = ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            return NotificationPrefs(
+                messageEnabled = prefs.getBoolean(PREF_NOTIFY_MSG, true),
+                bulletinEnabled = prefs.getBoolean(PREF_NOTIFY_BLN, true),
+                stationEmergencyEnabled = prefs.getBoolean(PREF_NOTIFY_EMG, true),
+                stationFavoriteEnabled = prefs.getBoolean(PREF_NOTIFY_FAV, true),
+                stationNewEnabled = prefs.getBoolean(PREF_NOTIFY_NEW, false),
+                stationNewThresholdSecs = prefs.getInt(PREF_NOTIFY_THRESH, 7200).coerceAtLeast(0),
+                stationNewIncludeWeather = prefs.getBoolean(PREF_NOTIFY_WX, false),
+            )
+        }
+
+        fun saveMapFilterPrefs(ctx: Context, rfOnly: Boolean, directRxOnly: Boolean) {
+            ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                .edit()
+                .putBoolean(PREF_RF_ONLY, rfOnly)
+                .putBoolean(PREF_DIRECT_RX_ONLY, directRxOnly)
+                .apply()
+        }
+
+        fun loadMapFilterPrefs(ctx: Context): Pair<Boolean, Boolean> {
+            val prefs = ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            return prefs.getBoolean(PREF_RF_ONLY, false) to prefs.getBoolean(PREF_DIRECT_RX_ONLY, false)
         }
     }
 }
