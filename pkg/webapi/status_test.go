@@ -8,6 +8,8 @@ import (
 	"time"
 
 	"github.com/chrissnell/graywolf/pkg/igate"
+	"github.com/chrissnell/graywolf/pkg/kiss"
+	"github.com/chrissnell/graywolf/pkg/modembridge"
 )
 
 // TestStatusDTO_WireShape_WithoutIgate confirms that the flattened
@@ -141,4 +143,53 @@ func TestHandleStatus_Demo(t *testing.T) {
 	if dto.Igate == nil {
 		t.Error("demo should report an igate section")
 	}
+}
+
+func TestMergeChannelStats_CombinesBridgeAndKissStats(t *testing.T) {
+	t.Run("modem only", func(t *testing.T) {
+		var sc StatusChannel
+		mergeChannelStats(&sc, &modembridge.ChannelStats{
+			RxFrames:       12,
+			RxBadFCS:       2,
+			TxFrames:       4,
+			DcdState:       true,
+			AudioLevelPeak: -18.5,
+		}, nil)
+		if sc.RxFrames != 12 || sc.TxFrames != 4 || sc.RxBadFCS != 2 || !sc.DcdState || sc.AudioPeak != -18.5 {
+			t.Fatalf("unexpected modem-only stats: %+v", sc)
+		}
+	})
+
+	t.Run("kiss only", func(t *testing.T) {
+		var sc StatusChannel
+		mergeChannelStats(&sc, nil, &kiss.ChannelStat{RxFrames: 19, TxFrames: 5})
+		if sc.RxFrames != 19 || sc.TxFrames != 5 || sc.RxBadFCS != 0 {
+			t.Fatalf("unexpected kiss-only stats: %+v", sc)
+		}
+	})
+
+	t.Run("zeroed bridge alongside kiss tnc", func(t *testing.T) {
+		var sc StatusChannel
+		mergeChannelStats(&sc, &modembridge.ChannelStats{}, &kiss.ChannelStat{RxFrames: 42, TxFrames: 3})
+		if sc.RxFrames != 42 || sc.TxFrames != 3 {
+			t.Fatalf("expected kiss counts to show alongside zero bridge stats; got %+v", sc)
+		}
+	})
+
+	t.Run("non-zero bridge plus kiss sums rx/tx and preserves modem fields", func(t *testing.T) {
+		var sc StatusChannel
+		mergeChannelStats(&sc,
+			&modembridge.ChannelStats{
+				RxFrames:       10,
+				RxBadFCS:       1,
+				TxFrames:       2,
+				DcdState:       true,
+				AudioLevelPeak: -22.0,
+			},
+			&kiss.ChannelStat{RxFrames: 42, TxFrames: 3},
+		)
+		if sc.RxFrames != 52 || sc.TxFrames != 5 || sc.RxBadFCS != 1 || !sc.DcdState || sc.AudioPeak != -22.0 {
+			t.Fatalf("unexpected combined stats: %+v", sc)
+		}
+	})
 }
