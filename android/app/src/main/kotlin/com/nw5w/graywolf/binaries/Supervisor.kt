@@ -65,7 +65,10 @@ class Supervisor(
                     try { onDegraded() } catch (t: Throwable) { Log.e(TAG, "onDegraded threw", t) }
                 }
                 try { Thread.sleep(d.delayMs) } catch (_: InterruptedException) { return@thread }
-                if (!onRestart()) {
+                if (stopFlag) return@thread
+                val ok = onRestart()
+                if (stopFlag) return@thread
+                if (!ok) {
                     // Restart hook failed (e.g. modemAwaitReady timed out). Do
                     // NOT halt — re-signal so we try again after another delay.
                     Log.w(TAG, "restart hook returned false; will retry")
@@ -90,13 +93,28 @@ class Supervisor(
     }
 
     fun stop() {
+        val gw = goWatcher
+        val mw = modemWatcher
+        val rl = restartLoop
+        goWatcher = null
+        modemWatcher = null
+        restartLoop = null
         stopFlag = true
         signalFailure()
-        goWatcher?.interrupt()
-        modemWatcher?.interrupt()
-        restartLoop?.interrupt()
-        goWatcher = null; modemWatcher = null; restartLoop = null
+        gw?.interrupt()
+        mw?.interrupt()
+        rl?.interrupt()
+        if (rl != null && Thread.currentThread() !== rl) {
+            try {
+                rl.join(STOP_JOIN_MS)
+            } catch (_: InterruptedException) {
+                Thread.currentThread().interrupt()
+            }
+        }
     }
 
-    companion object { private const val TAG = "Supervisor" }
+    companion object {
+        private const val TAG = "Supervisor"
+        private const val STOP_JOIN_MS = 2_000L
+    }
 }

@@ -3,6 +3,7 @@ package com.nw5w.graywolf.binaries
 import android.util.Log
 import java.io.BufferedReader
 import java.io.InputStreamReader
+import java.util.concurrent.TimeUnit
 
 class GoLauncher(
     private val executablePath: String,
@@ -70,12 +71,53 @@ class GoLauncher(
     }
 
     fun stop() {
-        process?.destroy()
-        process = null
+        val p = synchronized(this) {
+            val current = process
+            process = null
+            current
+        } ?: return
+        stopProcess(p)
+    }
+
+    internal fun stopProcess(
+        p: Process,
+        waitMs: Long = STOP_WAIT_MS,
+        forceWaitMs: Long = FORCE_WAIT_MS,
+    ) {
+        // Close stdin first so watchParentDeath triggers stdin_eof even if
+        // Android keeps the app JVM cached after Service.stopSelf().
+        try {
+            p.outputStream.close()
+        } catch (_: Throwable) {
+        }
+        try {
+            p.destroy()
+        } catch (_: Throwable) {
+        }
+        val exited = try {
+            p.waitFor(waitMs, TimeUnit.MILLISECONDS)
+        } catch (_: InterruptedException) {
+            Thread.currentThread().interrupt()
+            false
+        }
+        if (!exited && p.isAlive) {
+            Log.w(TAG_STDERR, "go child did not exit after ${waitMs}ms; escalating to destroyForcibly")
+            try {
+                p.destroyForcibly()
+            } catch (_: Throwable) {
+            }
+            try {
+                p.waitFor(forceWaitMs, TimeUnit.MILLISECONDS)
+            } catch (_: InterruptedException) {
+                Thread.currentThread().interrupt()
+            }
+        }
     }
 
     companion object {
         private const val TAG_STDOUT = "GraywolfGo"
         private const val TAG_STDERR = "GraywolfGoErr"
+        private const val STOP_WAIT_MS = 1_500L
+        private const val FORCE_WAIT_MS = 500L
     }
 }
