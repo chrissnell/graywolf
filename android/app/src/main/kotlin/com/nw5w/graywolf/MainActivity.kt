@@ -28,6 +28,7 @@ import androidx.core.view.WindowInsetsCompat
 import com.nw5w.graywolf.webview.WebAppInterface
 import com.nw5w.graywolf.webview.WebBridgeIds
 import java.io.IOException
+import java.lang.ref.WeakReference
 
 class MainActivity : Activity() {
     private lateinit var webView: WebView
@@ -56,6 +57,7 @@ class MainActivity : Activity() {
             finish()
             return
         }
+        activeInstance = WeakReference(this)
         webView = WebView(this).also {
             it.settings.javaScriptEnabled = true
             it.settings.domStorageEnabled = true
@@ -402,6 +404,7 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
+        if (activeInstance?.get() === this) activeInstance = null
         // The USB-attach suppression path finish()es in onCreate before webView
         // is built, which skips straight here -- guard the lateinit.
         if (::webView.isInitialized) webView.destroy()
@@ -432,6 +435,19 @@ class MainActivity : Activity() {
         // and PlatformServer.start()'s own bounded retry is the final backstop.
         private const val PROBE_STEP_MS = 200L
         private const val PROBE_TIMEOUT_MS = 12_000L
+
+        @Volatile
+        private var activeInstance: WeakReference<MainActivity>? = null
+
+        fun finishAndRemoveIfAlive() {
+            val act = activeInstance?.get() ?: return
+            if (act.isFinishing || act.isDestroyed) return
+            act.runOnUiThread {
+                if (!act.isFinishing && !act.isDestroyed) {
+                    act.finishAndRemoveTask()
+                }
+            }
+        }
 
         fun batteryOptWhitelistRequested(ctx: Context): Boolean =
             ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)

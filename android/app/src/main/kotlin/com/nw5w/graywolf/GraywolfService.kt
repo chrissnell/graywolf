@@ -68,15 +68,6 @@ class GraywolfService : Service() {
     )
     private val degradedNotifId = NOTIF_ID + 1
 
-    private val stopReceiver = object : BroadcastReceiver() {
-        override fun onReceive(context: Context, intent: Intent) {
-            if (intent.action == ACTION_STOP) {
-                Log.i(TAG, "stop action received; shutting down")
-                stopSelf()
-            }
-        }
-    }
-
     /**
      * ACTION_BOND_STATE_CHANGED listener: tears down any open RFCOMM
      * sockets to a now-unpaired device, and refreshes the bonded list on
@@ -205,14 +196,31 @@ class GraywolfService : Service() {
     }
 
     private fun supervisorRestart(): Boolean {
+        if (stopping) return false
         Log.i(TAG, "poc-b: supervisor_restart_begin")
         goListenerReady = false
         audioPump.stop()
         goLauncher?.stop()
         ModemBridge.modemStop()
+        if (stopping) return false
         if (!bootModem()) return false
+        if (stopping) {
+            ModemBridge.modemStop()
+            return false
+        }
         audioPump.start()
-        return bootGoChild()
+        if (!bootGoChild()) {
+            audioPump.stop()
+            ModemBridge.modemStop()
+            return false
+        }
+        if (stopping) {
+            goLauncher?.stop()
+            audioPump.stop()
+            ModemBridge.modemStop()
+            return false
+        }
+        return true
     }
 
     private fun showDegradedNotification() {
@@ -249,11 +257,6 @@ class GraywolfService : Service() {
         )
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             registerReceiver(
-                stopReceiver,
-                IntentFilter(ACTION_STOP),
-                Context.RECEIVER_NOT_EXPORTED,
-            )
-            registerReceiver(
                 bondReceiver,
                 IntentFilter(BluetoothDevice.ACTION_BOND_STATE_CHANGED),
                 Context.RECEIVER_NOT_EXPORTED,
@@ -265,8 +268,6 @@ class GraywolfService : Service() {
             )
         } else {
             @Suppress("UnspecifiedRegisterReceiverFlag")
-            registerReceiver(stopReceiver, IntentFilter(ACTION_STOP))
-            @Suppress("UnspecifiedRegisterReceiverFlag")
             registerReceiver(
                 bondReceiver,
                 IntentFilter(BluetoothDevice.ACTION_BOND_STATE_CHANGED),
@@ -277,8 +278,15 @@ class GraywolfService : Service() {
                 IntentFilter(UsbManager.ACTION_USB_DEVICE_DETACHED),
             )
         }
-        val stopIntent = Intent(ACTION_STOP).setPackage(packageName)
-        val stopPending = PendingIntent.getBroadcast(
+        val openIntent = Intent(this, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
+        }
+        val openPending = PendingIntent.getActivity(
+            this, 1, openIntent,
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        val stopIntent = Intent(this, GraywolfService::class.java).setAction(ACTION_STOP)
+        val stopPending = PendingIntent.getService(
             this, 0, stopIntent,
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
@@ -286,6 +294,8 @@ class GraywolfService : Service() {
             .setContentTitle(getString(R.string.notification_title))
             .setContentText(getString(R.string.notification_text))
             .setSmallIcon(R.drawable.ic_notification)
+            .setContentIntent(openPending)
+            .setOngoing(true)
             .addAction(
                 Notification.Action.Builder(
                     Icon.createWithResource(this, android.R.drawable.ic_menu_close_clear_cancel),
@@ -464,25 +474,31 @@ class GraywolfService : Service() {
         }
     }
 
-    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int = START_STICKY
+    private fun performUserStop(finishActivity: Boolean) {
+        stopping = true
+        goListenerReady = false
+        MainActivity.markUserStopped(this)
+        if (finishActivity) {
+            MainActivity.finishAndRemoveIfAlive()
+        }
+        stopForeground(STOP_FOREGROUND_REMOVE)
+        stopSelf()
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_STOP) {
+            Log.i(TAG, "stop action received; shutting down")
+            performUserStop(finishActivity = true)
+            return START_NOT_STICKY
+        }
+        return START_NOT_STICKY
+    }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
-    // Swiping the app from recents removes the Activity but, with
-    // android:stopWithTask unset (default false), the foreground service
-    // keeps running and so would the forked Go backend. Stop ourselves so
-    // onDestroy's full teardown runs (supervisor, Go child SIGTERM, modem,
-    // audio, USB PTT, platform server). A fresh launch then rebuilds the
-    // service -- re-enumerating USB and rebooting the modem -- which is
-    // also exactly what hot-swap recovery needs.
     override fun onTaskRemoved(rootIntent: Intent?) {
         Log.i(TAG, "onTaskRemoved: task swiped away, stopping service")
-        // Mark this as a deliberate stop so the USB_DEVICE_ATTACHED relaunch
-        // caused by our own teardown releasing the radio (the interfaces
-        // re-enumerate ~2s later) is suppressed in MainActivity rather than
-        // silently reviving the station the operator just dismissed.
-        MainActivity.markUserStopped(this)
-        stopSelf()
+        performUserStop(finishActivity = false)
         super.onTaskRemoved(rootIntent)
     }
 
@@ -533,9 +549,6 @@ class GraywolfService : Service() {
         usbSerialAdapter = null
         platformServer?.stop()
         ModemBridge.modemStop()
-        try {
-            unregisterReceiver(stopReceiver)
-        } catch (_: IllegalArgumentException) { /* idempotent */ }
         try {
             unregisterReceiver(bondReceiver)
         } catch (_: IllegalArgumentException) { /* idempotent */ }
