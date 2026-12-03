@@ -14,6 +14,7 @@ import (
 // empty map so Contains() never observes nil.
 type TacticalSet struct {
 	current atomic.Pointer[map[string]struct{}]
+	rfOnly  atomic.Pointer[map[string]struct{}]
 }
 
 // NewTacticalSet constructs an empty set. Seed via Store to populate.
@@ -69,5 +70,21 @@ func (s *TacticalSet) Contains(key string) bool {
 	}
 	m := s.Load()
 	_, ok := m[norm]
+	return ok
+}
+
+// StoreRFOnly atomically replaces the subset of labels that ignore
+// internet-sourced traffic. Keys must already be uppercase.
+func (s *TacticalSet) StoreRFOnly(newSet map[string]struct{}) {
+	s.rfOnly.Store(&newSet)
+}
+
+// RFOnly reports whether key (case-insensitively) is restricted to RF.
+func (s *TacticalSet) RFOnly(key string) bool {
+	p := s.rfOnly.Load()
+	if p == nil {
+		return false
+	}
+	_, ok := (*p)[strings.ToUpper(strings.TrimSpace(key))]
 	return ok
 }

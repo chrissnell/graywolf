@@ -1032,6 +1032,9 @@ func (s *Server) updateTacticalCallsign(w http.ResponseWriter, r *http.Request) 
 	// movement. Save with a model whose ID is set and GORM updates
 	// in place.
 	model.CreatedAt = existing.CreatedAt
+	if req.RFOnly == nil {
+		model.RFOnly = existing.RFOnly
+	}
 	if err := s.store.UpdateTacticalCallsign(r.Context(), &model); err != nil {
 		if isUniqueConstraintErr(err) {
 			conflict(w, fmt.Sprintf("tactical callsign %q already exists", callsign))

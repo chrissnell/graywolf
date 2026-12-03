@@ -566,6 +566,9 @@ type TacticalCallsignRequest struct {
 	Callsign string `json:"callsign"`
 	Alias    string `json:"alias,omitempty"`
 	Enabled  bool   `json:"enabled"`
+	// RFOnly ignores messages from APRS-IS. Omit on update to keep the
+	// stored value.
+	RFOnly *bool `json:"rf_only,omitempty"`
 }
 
 // Validate enforces addressee syntax and non-empty callsign. The
@@ -588,6 +591,7 @@ func (r TacticalCallsignRequest) ToModel() configstore.TacticalCallsign {
 		Callsign: strings.ToUpper(strings.TrimSpace(r.Callsign)),
 		Alias:    r.Alias,
 		Enabled:  r.Enabled,
+		RFOnly:   r.RFOnly != nil && *r.RFOnly,
 	}
 }
 
@@ -597,6 +601,7 @@ type TacticalCallsignResponse struct {
 	Callsign  string    `json:"callsign"`
 	Alias     string    `json:"alias,omitempty"`
 	Enabled   bool      `json:"enabled"`
+	RFOnly    bool      `json:"rf_only"`
 	CreatedAt time.Time `json:"created_at"`
 	UpdatedAt time.Time `json:"updated_at"`
 }
@@ -608,6 +613,7 @@ func TacticalCallsignFromModel(m configstore.TacticalCallsign) TacticalCallsignR
 		Callsign:  m.Callsign,
 		Alias:     m.Alias,
 		Enabled:   m.Enabled,
+		RFOnly:    m.RFOnly,
 		CreatedAt: m.CreatedAt.UTC(),
 		UpdatedAt: m.UpdatedAt.UTC(),
 	}

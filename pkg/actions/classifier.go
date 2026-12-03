@@ -92,6 +92,12 @@ func (c *Classifier) Classify(ctx context.Context, pkt *aprs.DecodedAPRSPacket) 
 		return false
 	}
 
+	// An RF-only tactical must not trigger actions from the internet
+	// either; the messages router then drops the packet.
+	if match.IsTactical && c.cfg.TacticalSet.RFOnly(addr) && messages.FromInternet(pkt) {
+		return false
+	}
+
 	source := SourceRF
 	if pkt.Direction == aprs.DirectionIS {
 		source = SourceIS

@@ -496,8 +496,9 @@
 
   // When showing the thread pane at mobile breakpoint, we use a
   // slide transform; otherwise the grid renders both panes.
-  const showList = $derived(!isMobile || !activeThreadId);
-  const showThread = $derived(!isMobile || !!activeThreadId);
+  // Tactical settings occupy the thread pane, so they count as "open" too.
+  const showList = $derived(!isMobile || (!activeThreadId && !inSettings));
+  const showThread = $derived(!isMobile || !!activeThreadId || inSettings);
 
   // Top-level entry to manage RemoteOTPCredentials (outbound Action
   // sender). Modal is reused from drawer's "Manage secrets..." link.
@@ -572,7 +573,7 @@
   {#if showThread}
     <div class="pane main-pane">
       {#if inSettings}
-        <TacticalSettings />
+        <TacticalSettings onBack={isMobile ? goBackToList : undefined} />
       {:else if activeThread}
         <MessageThread
           thread={activeThread}

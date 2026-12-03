@@ -946,7 +946,10 @@ type TacticalCallsign struct {
 	// insert, and a GORM default:true would silently override a caller
 	// passing false (GORM treats Go-zero values as "use the DB
 	// default"), which is hostile to the common "create disabled" path.
-	Enabled   bool      `gorm:"not null" json:"enabled"`
+	Enabled bool `gorm:"not null" json:"enabled"`
+	// RFOnly ignores messages to this label that came from APRS-IS,
+	// including ones an iGate relayed onto RF.
+	RFOnly    bool      `gorm:"column:rf_only;not null;default:false" json:"rf_only"`
 	CreatedAt time.Time `json:"-"`
 	UpdatedAt time.Time `json:"-"`
 }

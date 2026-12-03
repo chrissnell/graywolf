@@ -391,6 +391,10 @@ func (r *Router) classify(ctx context.Context, pkt *aprs.DecodedAPRSPacket) {
 		threadKind = ThreadKindDM
 		threadKey = source
 	case r.cfg.TacticalSet.Contains(addressee):
+		if r.cfg.TacticalSet.RFOnly(addressee) && FromInternet(pkt) {
+			r.mClassified.WithLabelValues("tactical_rf_only").Inc()
+			return
+		}
 		threadKind = ThreadKindTactical
 		threadKey = addressee
 	default:
@@ -828,6 +832,32 @@ func unwrapThirdParty(pkt *aprs.DecodedAPRSPacket) (string, *aprs.Message) {
 	out.MessageID = strings.TrimRight(out.MessageID, " \r\n\t")
 	out.ReplyAck = strings.TrimRight(out.ReplyAck, " \r\n\t")
 	return innerSrc, out
+}
+
+// FromInternet reports whether pkt originated on APRS-IS: either received
+// from the IS connection, or relayed onto RF by an iGate (TCPIP / TCPXX in
+// the packet or third-party path).
+func FromInternet(pkt *aprs.DecodedAPRSPacket) bool {
+	if pkt == nil {
+		return false
+	}
+	if pkt.Direction == aprs.DirectionIS {
+		return true
+	}
+	path := append([]string(nil), pkt.Path...)
+	if pkt.ThirdParty != nil {
+		path = append(path, pkt.ThirdParty.Path...)
+	} else if pkt.Message != nil && strings.HasPrefix(pkt.Message.Text, "}") {
+		header, _, _ := strings.Cut(pkt.Message.Text, ":")
+		path = append(path, strings.Split(header, ",")...)
+	}
+	for _, hop := range path {
+		h := strings.ToUpper(hop)
+		if strings.HasPrefix(h, "TCPIP") || strings.HasPrefix(h, "TCPXX") {
+			return true
+		}
+	}
+	return false
 }
 
 // AddresseeMatch is the result of resolving an inbound addressee

@@ -382,9 +382,15 @@ func (s *Service) ReloadTacticalCallsigns(ctx context.Context) error {
 		return err
 	}
 	set := make(map[string]struct{}, len(rows))
+	rfOnly := make(map[string]struct{})
 	for _, row := range rows {
 		set[row.Callsign] = struct{}{}
+		if row.RFOnly {
+			rfOnly[row.Callsign] = struct{}{}
+		}
 	}
+	// RF-only first so a new label is never visible without its restriction.
+	s.tactSet.StoreRFOnly(rfOnly)
 	s.tactSet.Store(set)
 	return nil
 }
