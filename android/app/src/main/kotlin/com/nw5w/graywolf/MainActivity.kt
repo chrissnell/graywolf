@@ -17,11 +17,13 @@ import android.os.Looper
 import android.os.PowerManager
 import android.provider.Settings
 import android.util.Log
+import android.view.ViewGroup
 import com.nw5w.graywolf.usb.UsbPttAdapter
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.FrameLayout
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -30,6 +32,7 @@ import com.nw5w.graywolf.webview.WebBridgeIds
 import java.io.IOException
 
 class MainActivity : Activity() {
+    private lateinit var rootContainer: FrameLayout
     private lateinit var webView: WebView
     private val mainHandler = Handler(Looper.getMainLooper())
     private var didReloadOnError = false
@@ -98,7 +101,17 @@ class MainActivity : Activity() {
                 }
             }
         }
-        setContentView(webView)
+        rootContainer = FrameLayout(this).apply {
+            setBackgroundColor(getColor(R.color.chrome_bg))
+            addView(
+                webView,
+                FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                ),
+            )
+        }
+        setContentView(rootContainer)
         applyWindowInsets()
         ensurePerms()
     }
@@ -140,14 +153,19 @@ class MainActivity : Activity() {
      */
     private fun applyWindowInsets() {
         WindowCompat.setDecorFitsSystemWindows(window, false)
-        // The padded inset strips render the WebView's own background; paint it
-        // the chrome's dark tone so the bars don't flash white over the page.
-        webView.setBackgroundColor(getColor(R.color.chrome_bg))
-        ViewCompat.setOnApplyWindowInsetsListener(webView) { v, insets ->
+        // Paint both rootContainer and webView with chrome_bg so the IME/nav
+        // bar padding strips blend seamlessly over the dark UI.
+        val chromeBg = getColor(R.color.chrome_bg)
+        rootContainer.setBackgroundColor(chromeBg)
+        webView.setBackgroundColor(chromeBg)
+        // Apply left/right/bottom(IME) padding on the parent FrameLayout rather
+        // than on webView itself: Chromium does not shrink window.innerHeight
+        // when WebView carries its own padding, whereas shrinking the parent
+        // FrameLayout's content bounds reduces WebView height directly so the
+        // sticky ComposeBar stays above Gboard.
+        ViewCompat.setOnApplyWindowInsetsListener(rootContainer) { v, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
             val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
-            // Top stays 0 on the WebView: the fixed top bar reserves the
-            // status-bar strip in CSS, using the inset we hand it below (GH #390).
             v.setPadding(bars.left, 0, bars.right, maxOf(bars.bottom, ime.bottom))
             // Feed the real status-bar inset to CSS as --android-inset-top.
             // Insets are physical px; CSS works in density-independent px. Ceil
@@ -160,6 +178,7 @@ class MainActivity : Activity() {
             }
             insets
         }
+        ViewCompat.requestApplyInsets(rootContainer)
     }
 
     /**

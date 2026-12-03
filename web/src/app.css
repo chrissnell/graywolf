@@ -118,7 +118,6 @@ input, select, textarea, button {
 @media (max-width: 768px) {
   body.messages-thread-open .sidebar { display: none; }
   body.messages-thread-open .main-content { margin-bottom: 0; }
-  body.messages-thread-open .main-content.full-bleed { height: 100vh; }
 }
 
 /* chonky-ui's default .modal-close (the X button in modal headers) is
