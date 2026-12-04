@@ -16,6 +16,17 @@ Graywolf integrates with [APRS On The Air](https://aprsota.org/) using both the 
    - Honors `ETag` / `If-None-Match` (`304`), `Cache-Control` `max-age`, `429 Retry-After`, and enforces a 60-second poll floor on `/api/v1/now`.
    - Live ops from `/api/v1/now` merge with RF `CQ!`/`INFO!` ops in `Service.Snapshot`.
 
+## OTA bot traffic stays out of Messages
+
+Bot DMs are still stored in the `messages` table (ack correlation and retries
+need them), but while the OTA service is wired `pkg/webapi` leaves the `dm:OTA`
+thread out of `GET /api/messages` (unless a `thread_key` or `peer` is given),
+`GET /api/messages/conversations` and `GET /api/messages/events`
+(`Server.ownedByAprsOta`). That covers the unread badge, popups and Android
+notifications. A new inbox-style message surface must apply the same filter.
+Commands typed into the Messages compose box to `OTA` transmit, but only the
+replies appear in the Bot Console.
+
 ## Database (migration 31)
 
 Migration 31 (`pkg/configstore/migrate_aprs_ota.go`) creates five tables via raw SQL (not in `AutoMigrate`):

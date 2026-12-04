@@ -60,10 +60,10 @@
       const next = await updateAprsOtaConfig(payload);
       tokenInput = '';
       testResult = '';
-      toasts.add({ kind: 'success', message: 'APRS OTA settings saved.' });
+      toasts.success('APRS OTA settings saved.');
       onupdated?.(next);
     } catch (e) {
-      toasts.add({ kind: 'error', message: e?.message || 'Failed to save settings.' });
+      toasts.error(e?.message || 'Failed to save settings.');
     } finally {
       saving = false;
     }
@@ -75,10 +75,10 @@
       const next = await updateAprsOtaConfig({ clear_token: true });
       tokenInput = '';
       testResult = '';
-      toasts.add({ kind: 'success', message: 'API token cleared.' });
+      toasts.success('API token cleared.');
       onupdated?.(next);
     } catch (e) {
-      toasts.add({ kind: 'error', message: e?.message || 'Failed to clear token.' });
+      toasts.error(e?.message || 'Failed to clear token.');
     } finally {
       saving = false;
     }
@@ -90,10 +90,10 @@
     try {
       const info = await validateAprsOtaToken(tokenInput.trim());
       testResult = `Valid token · Client: ${info.name}`;
-      toasts.add({ kind: 'success', message: testResult });
+      toasts.success(testResult);
     } catch (e) {
       testResult = e?.message || 'Token validation failed.';
-      toasts.add({ kind: 'error', message: testResult });
+      toasts.error(testResult);
     } finally {
       testing = false;
     }

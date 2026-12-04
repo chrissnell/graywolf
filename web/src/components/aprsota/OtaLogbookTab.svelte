@@ -45,9 +45,9 @@
       a.click();
       a.remove();
       URL.revokeObjectURL(url);
-      toasts.add({ kind: 'success', message: 'ADIF log exported.' });
+      toasts.success('ADIF log exported.');
     } catch (e) {
-      toasts.add({ kind: 'error', message: e?.message || 'ADIF export failed.' });
+      toasts.error(e?.message || 'ADIF export failed.');
     } finally {
       exporting = false;
     }

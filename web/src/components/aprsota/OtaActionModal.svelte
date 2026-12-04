@@ -1,4 +1,5 @@
 <script>
+  import { untrack } from 'svelte';
   import { Modal, Button, Input } from '@chrissnell/chonky-ui';
   import {
     MAX_APRS_TEXT,
@@ -23,12 +24,16 @@
   let planWhen = $state('');
   let via = $state('is_fallback');
 
+  // Reset the form only when the window opens. Everything else is read
+  // untracked: the page reloads its snapshot every 10 s, and tracking
+  // defaultVia would wipe what the operator is typing on each reload.
   $effect(() => {
-    if (open) {
+    if (!open) return;
+    untrack(() => {
       text = mode === 'QSL' ? '73' : '';
       planWhen = '';
       via = defaultVia || 'is_fallback';
-    }
+    });
   });
 
   const rfOnly = $derived(mode === 'HOST' || mode === 'QSL');
@@ -84,7 +89,11 @@
   }
 </script>
 
-<Modal bind:open {title} onClose={() => { open = false; }}>
+<Modal bind:open onClose={() => { open = false; }}>
+  <Modal.Header>
+    <h3 class="ota-modal-title">{title}</h3>
+  </Modal.Header>
+  <Modal.Body>
   <div class="ota-modal-body">
     {#if mode === 'PLAN'}
       <label class="ota-field">
@@ -138,9 +147,15 @@
       </Button>
     </div>
   </div>
+  </Modal.Body>
 </Modal>
 
 <style>
+  .ota-modal-title {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 600;
+  }
   .ota-modal-body {
     display: flex;
     flex-direction: column;

@@ -15,11 +15,11 @@
   }
 </script>
 
-<Modal
-  bind:open
-  title={detail ? `${detail.station} · Op #${detail.number}` : 'Op Details'}
-  onClose={() => { open = false; }}
->
+<Modal bind:open onClose={() => { open = false; }}>
+  <Modal.Header>
+    <h3 class="op-modal-title">{detail ? `${detail.station} · Op #${detail.number}` : 'Op Details'}</h3>
+  </Modal.Header>
+  <Modal.Body>
   <div class="op-detail">
     {#if loading}
       <p class="muted">Loading op details from aprsota.org…</p>
@@ -110,9 +110,15 @@
       </div>
     {/if}
   </div>
+  </Modal.Body>
 </Modal>
 
 <style>
+  .op-modal-title {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 600;
+  }
   .op-detail { display: flex; flex-direction: column; gap: 12px; }
   .summary-grid { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
   .meta-line { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }

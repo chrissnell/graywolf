@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/chrissnell/graywolf/pkg/aprsota"
+	"github.com/chrissnell/graywolf/pkg/messages"
 	"github.com/chrissnell/graywolf/pkg/webapi/dto"
 	"github.com/chrissnell/graywolf/pkg/webtypes"
 )
@@ -34,6 +35,16 @@ type AprsOtaService interface {
 
 // SetAprsOtaService installs the APRS OTA service. Handlers return 503 until set.
 func (s *Server) SetAprsOtaService(svc AprsOtaService) { s.aprsOta = svc }
+
+// ownedByAprsOta reports whether a message thread belongs to the APRS OTA
+// screen. While that service is wired, the OTA bot conversation is left out of
+// the Messages inbox (list, rollup and event stream) so bot replies do not
+// raise unread badges or notifications; the Bot Console shows them instead.
+// The rows stay in the messages table for ack and retry handling, and an
+// explicit thread or peer query still returns them.
+func (s *Server) ownedByAprsOta(threadKind, threadKey string) bool {
+	return s.aprsOta != nil && threadKind == messages.ThreadKindDM && aprsota.IsBot(threadKey)
+}
 
 func (s *Server) requireAprsOta(w http.ResponseWriter) (AprsOtaService, bool) {
 	if s.aprsOta == nil {

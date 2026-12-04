@@ -123,7 +123,7 @@
       }
     } catch (e) {
       if (!silent) {
-        toasts.add({ kind: 'error', message: e?.message || 'Failed to load APRS OTA state.' });
+        toasts.error(e?.message || 'Failed to load APRS OTA state.');
       }
     } finally {
       loading = false;
@@ -163,11 +163,11 @@
         text,
         via: via || cfg.default_via || 'is_fallback',
       });
-      toasts.add({ kind: 'success', message: `Sent to OTA: ${text}` });
+      toasts.success(`Sent to OTA: ${text}`);
       await loadAll(true);
       return true;
     } catch (e) {
-      toasts.add({ kind: 'error', message: e?.message || 'Failed to send OTA command.' });
+      toasts.error(e?.message || 'Failed to send OTA command.');
       return false;
     } finally {
       sending = false;
@@ -190,10 +190,10 @@
     beaconing = true;
     try {
       await sendAprsOtaBeacon(beaconId);
-      toasts.add({ kind: 'success', message: 'Confirming position beacon transmitted.' });
+      toasts.success('Confirming position beacon transmitted.');
       await loadAll(true);
     } catch (e) {
-      toasts.add({ kind: 'error', message: e?.message || 'Beacon failed.' });
+      toasts.error(e?.message || 'Beacon failed.');
     } finally {
       beaconing = false;
     }
@@ -206,9 +206,9 @@
         const next = await refreshAprsOtaNow();
         snap = next;
         aprsOtaStore.setFromSnapshot(next);
-        toasts.add({ kind: 'success', message: 'Live ops refreshed from aprsota.org.' });
+        toasts.success('Live ops refreshed from aprsota.org.');
       } catch (e) {
-        toasts.add({ kind: 'error', message: e?.message || 'HTTP API refresh failed.' });
+        toasts.error(e?.message || 'HTTP API refresh failed.');
       } finally {
         refreshing = false;
       }
@@ -223,7 +223,7 @@
       plans = res?.data || [];
       plansLoaded = true;
     } catch (e) {
-      toasts.add({ kind: 'error', message: e?.message || 'Failed to load plans.' });
+      toasts.error(e?.message || 'Failed to load plans.');
     }
   }
 
@@ -233,7 +233,7 @@
       recentOps = res?.data || [];
       recentLoaded = true;
     } catch (e) {
-      toasts.add({ kind: 'error', message: e?.message || 'Failed to load recent ops.' });
+      toasts.error(e?.message || 'Failed to load recent ops.');
     }
   }
 
@@ -254,6 +254,29 @@
       await sendBotCommand(`INFO! ${op.station}`);
       await openConsoleTab();
     }
+  }
+
+  // Keeps the Bot Console on its newest entry: jumps there when the tab is
+  // opened, then follows new entries unless the operator has scrolled up to
+  // read. Their own outbound command always jumps down.
+  function stickToBottom(node, initial) {
+    let atBottom = true;
+    let lastId = initial?.id;
+    const toBottom = () => { node.scrollTop = node.scrollHeight; };
+    const onScroll = () => {
+      atBottom = node.scrollHeight - node.scrollTop - node.clientHeight < 40;
+    };
+    node.addEventListener('scroll', onScroll, { passive: true });
+    toBottom();
+    return {
+      update(latest) {
+        // Each snapshot reload passes a new object; only a new entry scrolls.
+        if (latest?.id === lastId) return;
+        lastId = latest?.id;
+        if (atBottom || latest?.kind === 'out') toBottom();
+      },
+      destroy() { node.removeEventListener('scroll', onScroll); },
+    };
   }
 
   function focusOnMap(op) {
@@ -596,7 +619,7 @@
         <Button size="sm" disabled={sending} onclick={() => openAction('BLAST')}>BLAST…</Button>
       </div>
 
-      <div class="feed-box">
+      <div class="feed-box" use:stickToBottom={feed.at(-1)}>
         {#if feed.length === 0}
           <div class="empty-state">
             No messages with the OTA bot yet. Try sending <code>PING</code> or <code>CQ!</code>.
@@ -900,10 +923,13 @@
 
   .compose-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
   .compose-input { flex: 1; min-width: 220px; display: flex; align-items: center; gap: 8px; }
-  .compose-input :global(input) { flex: 1; }
+  .compose-input :global(.input-wrapper) { flex: 1; }
+  .compose-input :global(input) { width: 100%; }
   .char-count { font-size: 12px; color: var(--text-secondary); white-space: nowrap; }
   .char-count.over { color: var(--error); font-weight: 700; }
   .via-select {
+    flex: 0 0 auto;
+    width: auto;
     background: var(--bg-secondary);
     color: var(--text-primary);
     border: 1px solid var(--border-color);

@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/chrissnell/graywolf/pkg/aprsota"
 	"github.com/chrissnell/graywolf/pkg/configstore"
@@ -97,5 +98,66 @@ func TestAprsOtaEndpoints(t *testing.T) {
 	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/aprsota/qsos/adif", nil))
 	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "<ADIF_VER:5>3.1.4") {
 		t.Fatalf("GET /api/aprsota/qsos/adif failed: %d %s", rec.Code, rec.Body.String())
+	}
+}
+
+func TestAprsOtaThreadHiddenFromInbox(t *testing.T) {
+	hub := messages.NewEventHub(4)
+	srv, mux, store := newMessagesTestServer(t, &fakeMessagesSvc{hub: hub})
+	for _, from := range []string{"OTA", "W1ABC"} {
+		insertMessage(t, store, &configstore.Message{
+			Direction: "in", OurCall: "N0CALL", FromCall: from, ToCall: "N0CALL",
+			ThreadKind: messages.ThreadKindDM, Text: "from " + from, Source: "rf", Unread: true,
+		})
+	}
+	get := func(path string) string {
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))
+		if rec.Code != http.StatusOK {
+			t.Fatalf("GET %s = %d: %s", path, rec.Code, rec.Body.String())
+		}
+		return rec.Body.String()
+	}
+
+	// Without the OTA service nothing is hidden.
+	if body := get("/api/messages"); !strings.Contains(body, "from OTA") {
+		t.Fatalf("OTA row hidden without an OTA service: %s", body)
+	}
+
+	svc, err := aprsota.NewService(aprsota.ServiceConfig{DB: srv.store.DB()})
+	if err != nil {
+		t.Fatalf("NewService: %v", err)
+	}
+	srv.SetAprsOtaService(svc)
+
+	for _, path := range []string{"/api/messages", "/api/messages/conversations"} {
+		body := get(path)
+		if strings.Contains(body, "from OTA") || !strings.Contains(body, "from W1ABC") {
+			t.Errorf("GET %s should hide only the OTA thread: %s", path, body)
+		}
+	}
+	if body := get("/api/messages?thread_kind=dm&thread_key=OTA"); !strings.Contains(body, "from OTA") {
+		t.Errorf("explicit OTA thread query should still return rows: %s", body)
+	}
+
+	ctx, cancel := context.WithCancel(context.Background())
+	rw := newFlushRecorder()
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		mux.ServeHTTP(rw, httptest.NewRequestWithContext(ctx, http.MethodGet, "/api/messages/events", nil))
+	}()
+	waitForBytes(t, rw, ": connected", 2*time.Second)
+	for i, key := range []string{"OTA", "W1ABC"} {
+		hub.Publish(messages.Event{
+			Type: messages.EventMessageReceived, MessageID: uint64(900 + i),
+			ThreadKind: messages.ThreadKindDM, ThreadKey: key,
+		})
+	}
+	waitForBytes(t, rw, `"id":901`, 2*time.Second)
+	cancel()
+	<-done
+	if strings.Contains(rw.body(), `"id":900`) {
+		t.Errorf("OTA event reached the stream: %s", rw.body())
 	}
 }
