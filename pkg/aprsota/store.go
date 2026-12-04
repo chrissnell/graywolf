@@ -311,9 +311,18 @@ func (s *Store) ListQSOs(ctx context.Context, limit int) ([]QSOEntry, error) {
 
 // LastChaseWorkedAt returns the most recent chase QSO timestamp for station, if any.
 func (s *Store) LastChaseWorkedAt(ctx context.Context, station string) (*time.Time, error) {
+	return s.lastWorkedAt(ctx, "chase", station)
+}
+
+// LastHostWorkedAt returns the most recent hosted QSO timestamp for station, if any.
+func (s *Store) LastHostWorkedAt(ctx context.Context, station string) (*time.Time, error) {
+	return s.lastWorkedAt(ctx, "host", station)
+}
+
+func (s *Store) lastWorkedAt(ctx context.Context, role, station string) (*time.Time, error) {
 	var row qsoRow
 	err := s.db.WithContext(ctx).
-		Where("role = ? AND base_call = ?", "chase", BaseCall(station)).
+		Where("role = ? AND base_call = ?", role, BaseCall(station)).
 		Order("worked_at DESC").
 		First(&row).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {

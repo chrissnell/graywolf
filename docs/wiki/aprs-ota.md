@@ -9,6 +9,7 @@ Graywolf integrates with [APRS On The Air](https://aprsota.org/) using both the 
    - `HOST` and `QSL` (including `@CALL QSL ...`) always force `messages.FallbackPolicyRFOnly` per aprsota.org rule #3.
    - Per-command sliding-window rate limits are enforced in `pkg/aprsota/limiter.go` before transmitting.
    - Inbound replies from `OTA` are observed via `messages.InboundObserver` in `pkg/messages/router.go` (`Router.classify` invokes `ObserveInboundMessage` on non-duplicate DMs), updating session state, logging chased/hosted QSOs, recording awards, and optionally auto-sending a confirming position beacon via `beacon.Scheduler.SendNow` (`HOST` prompts refuse `is_only` beacons).
+   - Hosted QSOs are logged when we send `QSL`, not on a bot confirmation (success is silent). Repeat sends still transmit but log only once per base callsign per op (`Service.logHostQSO`; without a known op start the window is `MaxOpMinutes`).
 
 2. **Optional HTTP JSON API (`/api/v1/*`)**
    - Configured in Settings with a Bearer token (`aprsota_...`) and an auto-generated opaque UUIDv4 `OTA-User` header (no PII).

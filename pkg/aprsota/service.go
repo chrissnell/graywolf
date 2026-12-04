@@ -141,6 +141,9 @@ type Service struct {
 	recentInbound map[string]time.Time
 	chaserGrids   map[string]string
 	lastChaseVia  string
+
+	// qsoMu makes the repeat-QSL check and the insert one step.
+	qsoMu sync.Mutex
 }
 
 // NewService constructs an APRS OTA Service.
@@ -419,6 +422,7 @@ func (s *Service) SendCommand(ctx context.Context, req SendCommandRequest) (*Fee
 		}
 	}
 	var hostQSO *QSOEntry
+	var opStart time.Time
 	if cmd == "QSL" {
 		words := strings.Fields(text)
 		target, said := "", ""
@@ -440,6 +444,7 @@ func (s *Service) SendCommand(ctx context.Context, req SendCommandRequest) (*Fee
 			s.state.Chasers = filtered
 			grid := s.chaserGrids[BaseCall(targetUpper)]
 			hostQSO = s.buildQSO("host", targetUpper, said, grid, nil, nil, now)
+			opStart = s.opStartLocked(now)
 		}
 	}
 	stateCopy := s.cloneStateLocked()
@@ -448,7 +453,7 @@ func (s *Service) SendCommand(ctx context.Context, req SendCommandRequest) (*Fee
 
 	_ = s.store.SaveState(ctx, stateCopy, lastSeen)
 	if hostQSO != nil {
-		_ = s.store.InsertQSO(ctx, hostQSO)
+		_ = s.logHostQSO(ctx, hostQSO, opStart)
 	}
 
 	entry := &FeedEntry{
@@ -921,6 +926,30 @@ func (s *Service) buildQSO(role, station, text, grid string, opLat, opLon *float
 		Text:       strings.TrimSpace(text),
 		WorkedAt:   now.UTC(),
 	}
+}
+
+// opStartLocked returns when the op being hosted began. If the bot's "on the
+// air" reply was never heard, it reaches back the longest an op can run.
+func (s *Service) opStartLocked(now time.Time) time.Time {
+	if s.state.Hosting && s.state.HostStartedAt != nil {
+		return *s.state.HostStartedAt
+	}
+	return now.Add(-time.Duration(MaxOpMinutes) * time.Minute)
+}
+
+// logHostQSO records a chaser we QSLed, once per op: sending the QSL again
+// repeats the transmission, not the contact.
+func (s *Service) logHostQSO(ctx context.Context, q *QSOEntry, opStart time.Time) error {
+	s.qsoMu.Lock()
+	defer s.qsoMu.Unlock()
+	last, err := s.store.LastHostWorkedAt(ctx, q.Station)
+	if err != nil {
+		return err
+	}
+	if last != nil && !last.Before(opStart) {
+		return nil
+	}
+	return s.store.InsertQSO(ctx, q)
 }
 
 func (s *Service) cloneStateLocked() *State {

@@ -197,3 +197,56 @@ func TestServiceHostAndChaseEndToEnd(t *testing.T) {
 		t.Fatalf("unexpected snapshot: hosting=%v stats=%+v", snap.State.Hosting, snap.Stats)
 	}
 }
+
+// A repeated QSL is transmitted again (RF can be lost) but is one contact per op.
+func TestServiceRepeatQSLLogsOneContactPerOp(t *testing.T) {
+	ctx := context.Background()
+	now := time.Date(2026, 12, 2, 20, 0, 0, 0, time.UTC)
+	sender := &fakeMsgSender{}
+	svc, err := NewService(ServiceConfig{
+		DB:      openTestOTADB(t),
+		OurCall: func() string { return "KV4S" },
+		Now:     func() time.Time { return now },
+	})
+	if err != nil {
+		t.Fatalf("NewService: %v", err)
+	}
+	svc.SetMessageSender(sender)
+
+	goOnAir := func() {
+		svc.ObserveInboundMessage(ctx, nil, "OTA",
+			&aprs.Message{Addressee: "KV4S", Text: "KV4S is on the air from EM63qi."})
+	}
+	qsl := func(text string) {
+		t.Helper()
+		if _, err := svc.SendCommand(ctx, SendCommandRequest{Text: text}); err != nil {
+			t.Fatalf("SendCommand %q: %v", text, err)
+		}
+		now = now.Add(10 * time.Second)
+	}
+	wantHosted := func(want, wantSent int) {
+		t.Helper()
+		snap, err := svc.Snapshot(ctx)
+		if err != nil {
+			t.Fatalf("Snapshot: %v", err)
+		}
+		if snap.Stats.Hosted != want || len(sender.sent) != wantSent {
+			t.Fatalf("hosted=%d sent=%d, want hosted=%d sent=%d", snap.Stats.Hosted, len(sender.sent), want, wantSent)
+		}
+	}
+
+	goOnAir()
+	qsl("QSL XE3JCL-9 73")
+	qsl("QSL XE3JCL-9 73")
+	qsl("@XE3JCL QSL thanks again")
+	wantHosted(1, 3)
+
+	qsl("QSL KE4PIC 73")
+	wantHosted(2, 4)
+
+	// The same station in a later op is a new contact.
+	now = now.Add(90 * time.Minute)
+	goOnAir()
+	qsl("QSL XE3JCL-9 73")
+	wantHosted(3, 5)
+}
