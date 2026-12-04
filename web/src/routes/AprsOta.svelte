@@ -19,6 +19,7 @@
   } from '../api/aprsota.js';
   import {
     MAX_APRS_TEXT,
+    COMMAND_HELP,
     isRFOnlyCommand,
     sortOps,
     formatMinutesLeft,
@@ -114,6 +115,7 @@
       ]);
       snap = s;
       aprsOtaStore.setFromSnapshot(s);
+      await markConsoleRead();
       if (!viaInitialized && s?.config?.default_via) {
         cmdVia = s.config.default_via;
         viaInitialized = true;
@@ -133,20 +135,32 @@
   onMount(() => {
     loadAll();
     const timer = setInterval(() => loadAll(true), 10_000);
-    return () => clearInterval(timer);
+    // Replies that arrived while the window was hidden are read on return.
+    const onVisible = () => { markConsoleRead(); };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
   });
 
-  async function openConsoleTab() {
-    tab = 'console';
-    if (unreadCount > 0) {
-      try {
-        await markAprsOtaRead();
-        if (snap) snap = { ...snap, unread_count: 0 };
-        aprsOtaStore.setFromSnapshot(snap);
-      } catch {
-        // Ignore read-mark errors.
-      }
+  // Bot replies count as read whenever the Bot Console is on screen, including
+  // ones that arrive while it is already open.
+  async function markConsoleRead() {
+    if (tab !== 'console' || document.visibilityState !== 'visible') return;
+    if (!snap?.unread_count) return;
+    try {
+      await markAprsOtaRead();
+      if (snap) snap = { ...snap, unread_count: 0 };
+      aprsOtaStore.setFromSnapshot(snap);
+    } catch {
+      // Ignore read-mark errors; the next reload tries again.
     }
+  }
+
+  function openConsoleTab() {
+    tab = 'console';
+    return markConsoleRead();
   }
 
   function openAction(mode, target = '') {
@@ -333,19 +347,21 @@
 
   <div class="hero-strip">
     {#if !st.hosting}
-      <Button variant="primary" onclick={() => openAction('HOST')} disabled={sending}>
+      <Button variant="primary" title={COMMAND_HELP.HOST} onclick={() => openAction('HOST')} disabled={sending}>
         Host an Op
       </Button>
       <Button onclick={() => handleBeacon(0)} disabled={beaconing}>
         {beaconing ? 'Beaconing…' : 'Send Beacon'}
       </Button>
       <Button
+        title={COMMAND_HELP.PING}
         onclick={() => sendBotCommand('PING')}
         disabled={sending || Boolean(cooldowns.PING)}
       >
         {cooldowns.PING ? `Ping (${cooldowns.PING}s)` : 'Ping Bot'}
       </Button>
       <Button
+        title={COMMAND_HELP.CQ}
         onclick={() => sendBotCommand('CQ!')}
         disabled={sending || Boolean(cooldowns.CQ)}
       >
@@ -360,6 +376,7 @@
       </div>
       <Button
         size="sm"
+        title={COMMAND_HELP.STAY}
         onclick={() => sendBotCommand('STAY')}
         disabled={sending || Boolean(cooldowns.STAY)}
       >
@@ -367,15 +384,16 @@
       </Button>
       <Button
         size="sm"
+        title={COMMAND_HELP.CHASERS}
         onclick={() => sendBotCommand('CHASERS!')}
         disabled={sending || Boolean(cooldowns.CHASERS)}
       >
         {cooldowns.CHASERS ? `Chasers (${cooldowns.CHASERS}s)` : 'Refresh Chasers'}
       </Button>
-      <Button size="sm" onclick={() => openAction('BLAST')} disabled={sending}>
+      <Button size="sm" title={COMMAND_HELP.BLAST} onclick={() => openAction('BLAST')} disabled={sending}>
         Blast
       </Button>
-      <Button size="sm" variant="danger" onclick={() => openAction('DONE')} disabled={sending}>
+      <Button size="sm" variant="danger" title={COMMAND_HELP.DONE} onclick={() => openAction('DONE')} disabled={sending}>
         End Op
       </Button>
     {/if}
@@ -609,14 +627,15 @@
           {@const base = qcmd.replace('!', '')}
           <Button
             size="sm"
+            title={COMMAND_HELP[base]}
             disabled={sending || Boolean(cooldowns[base])}
             onclick={() => sendBotCommand(qcmd)}
           >
             {cooldowns[base] ? `${qcmd} (${cooldowns[base]}s)` : qcmd}
           </Button>
         {/each}
-        <Button size="sm" disabled={sending} onclick={() => openAction('PLAN')}>PLAN…</Button>
-        <Button size="sm" disabled={sending} onclick={() => openAction('BLAST')}>BLAST…</Button>
+        <Button size="sm" title={COMMAND_HELP.PLAN} disabled={sending} onclick={() => openAction('PLAN')}>PLAN</Button>
+        <Button size="sm" title={COMMAND_HELP.BLAST} disabled={sending} onclick={() => openAction('BLAST')}>BLAST</Button>
       </div>
 
       <div class="feed-box" use:stickToBottom={feed.at(-1)}>

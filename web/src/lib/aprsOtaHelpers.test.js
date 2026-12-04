@@ -10,6 +10,8 @@ import {
   formatMinutesLeft,
   formatOtaDistance,
   adifFilename,
+  loadSavedMessage,
+  saveMessage,
 } from './aprsOtaHelpers.js';
 
 describe('aprsOtaHelpers', () => {
@@ -46,4 +48,19 @@ describe('aprsOtaHelpers', () => {
     assert.equal(formatOtaDistance(100, 'imperial'), '62 mi');
     assert.equal(adifFilename('KV4S-7', new Date('2026-12-02T12:00:00Z')), 'KV4S_APRSOTA_2026-12-02.adi');
   });
+});
+
+it('saved default messages are kept per command and cleared by blank text', () => {
+  const data = new Map();
+  const storage = {
+    getItem: (k) => (data.has(k) ? data.get(k) : null),
+    setItem: (k, v) => data.set(k, v),
+    removeItem: (k) => data.delete(k),
+  };
+  assert.equal(loadSavedMessage('QSL', storage), null);
+  assert.equal(saveMessage('QSL', '  Thanks! 73 ', storage), 'Thanks! 73');
+  assert.equal(loadSavedMessage('QSL', storage), 'Thanks! 73');
+  assert.equal(loadSavedMessage('CHASE', storage), null);
+  assert.equal(saveMessage('QSL', '', storage), null);
+  assert.equal(loadSavedMessage('QSL', storage), null);
 });

@@ -9,6 +9,8 @@
     buildDoneCommand,
     buildPlanCommand,
     buildBlastCommand,
+    loadSavedMessage,
+    saveMessage,
   } from '../../lib/aprsOtaHelpers.js';
 
   let {
@@ -23,6 +25,7 @@
   let text = $state('');
   let planWhen = $state('');
   let via = $state('is_fallback');
+  let saved = $state(null);
 
   // Reset the form only when the window opens. Everything else is read
   // untracked: the page reloads its snapshot every 10 s, and tracking
@@ -30,7 +33,8 @@
   $effect(() => {
     if (!open) return;
     untrack(() => {
-      text = mode === 'QSL' ? '73' : '';
+      saved = loadSavedMessage(mode);
+      text = saved ?? (mode === 'QSL' ? '73' : '');
       planWhen = '';
       via = defaultVia || 'is_fallback';
     });
@@ -83,6 +87,14 @@
     return true;
   });
 
+  function saveDefault() {
+    saved = saveMessage(mode, text);
+  }
+
+  function clearDefault() {
+    saved = saveMessage(mode, '');
+  }
+
   function submit() {
     if (!canSubmit) return;
     onsubmit?.({ text: commandPreview, via: rfOnly ? 'rf_only' : via });
@@ -97,8 +109,8 @@
   <div class="ota-modal-body">
     {#if mode === 'PLAN'}
       <label class="ota-field">
-        <span class="ota-label">Start time (UTC or relative, e.g. 1800z, +2h, 2026-12-03 18:00)</span>
-        <Input bind:value={planWhen} placeholder="e.g. 1800z or +2h" />
+        <span class="ota-label">Start time in UTC, no spaces (up to 7 days ahead)</span>
+        <Input bind:value={planWhen} placeholder="e.g. 2026-12-05T18:30Z" />
       </label>
     {/if}
 
@@ -110,6 +122,15 @@
         onkeydown={(e) => { if (e.key === 'Enter') submit(); }}
       />
     </label>
+
+    <div class="ota-saved-row">
+      <Button size="sm" onclick={saveDefault} disabled={!text.trim() || text.trim() === saved}>
+        {text.trim() && text.trim() === saved ? 'Saved as default' : 'Save as default'}
+      </Button>
+      {#if saved}
+        <Button size="sm" variant="ghost" onclick={clearDefault}>Clear saved</Button>
+      {/if}
+    </div>
 
     <div class="ota-preview-row">
       <code class="ota-preview-cmd">{commandPreview}</code>
@@ -177,6 +198,10 @@
     border-radius: 6px;
     padding: 8px 10px;
     font-size: 13px;
+  }
+  .ota-saved-row {
+    display: flex;
+    gap: 8px;
   }
   .ota-preview-row {
     display: flex;

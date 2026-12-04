@@ -9,6 +9,41 @@ const SYNONYMS = {
   CANCEL: 'UNPLAN',
 };
 
+// Hover text for the command buttons, keyed by commandOf() names.
+export const COMMAND_HELP = {
+  HOST: 'Start hosting an op. Sent over RF only; a position beacon must follow within 5 minutes.',
+  PING: 'Check that the bot hears you, and whether your message arrived by RF.',
+  CQ: 'Ask the bot who is on the air right now.',
+  TIME: 'While hosting: how long until your op goes off the air.',
+  PLAN: 'Announce a future op. Opens a form for the start time and description.',
+  BLAST: 'Send one message to everyone on an op. Opens a form for the message.',
+  STAY: 'Add 30 minutes to your op (2 hours maximum).',
+  CHASERS: 'List the chasers still waiting for your QSL.',
+  DONE: 'End your op. Opens a form for an optional signoff.',
+};
+
+// Operator's saved default message per command dialog, kept in this browser.
+const SAVED_PREFIX = 'graywolf.aprsota.message.';
+
+// Returns the saved text, or null when nothing is saved for this command.
+export function loadSavedMessage(mode, storage = globalThis.localStorage) {
+  try { return storage.getItem(SAVED_PREFIX + mode) ?? null; }
+  catch { return null; }
+}
+
+// Saves text as the default for this command; blank text removes it.
+// Returns what is saved afterwards.
+export function saveMessage(mode, text, storage = globalThis.localStorage) {
+  const body = String(text || '').trim();
+  try {
+    if (body) storage.setItem(SAVED_PREFIX + mode, body);
+    else storage.removeItem(SAVED_PREFIX + mode);
+  } catch {
+    return loadSavedMessage(mode, storage);
+  }
+  return body || null;
+}
+
 export function baseCall(call) {
   return String(call || '').trim().toUpperCase().split('-')[0];
 }
