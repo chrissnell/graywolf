@@ -62,6 +62,7 @@ var tagOrder = []tagEntry{
 	{"storage", "On-disk storage usage: where offline maps, position history, and config data live and how much space they use."},
 	{"actions", "On-air remote command/webhook execution: action definitions, OTP credentials, listener addressees, audit log, and operator test-fire."},
 	{"remote-actions", "Outbound Actions: operator-curated macros plus remote-station TOTP credentials used to fire @@<otp>#<action> invocations from inside Messages."},
+	{"aprs-ota", "APRS On The Air (aprsota.org): RF bot control, live ops, logbook, ADIF export, and optional HTTP API proxy."},
 
 	// --- Admin / auth / health ------------------------------------------
 	{"auth", "Session login, logout, and first-user setup."},

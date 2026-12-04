@@ -25,6 +25,7 @@ var WellKnownBots = []BotAddress{
 	{Callsign: "MPAD", Description: "Mobile Position/Address Data"},
 	{Callsign: "MAIL", Description: "APRS email gateway"},
 	{Callsign: "WLNK-1", Description: "Winlink via APRS"},
+	{Callsign: "OTA", Description: "APRS On The Air (aprsota.org)"},
 }
 
 // BotDirectory is the narrow interface consumed by the autocomplete
