@@ -507,7 +507,7 @@ func TestMessagesIntegration(t *testing.T) {
 		}
 	})
 
-	t.Run("DM_AutoAck_SkipDedupAllowsEveryCopy", func(t *testing.T) {
+	t.Run("DM_AutoAck_RepeatCopiesSpaced", func(t *testing.T) {
 		tctx, cleanup := setupIntegration(t, "N0CALL")
 		defer cleanup()
 
@@ -520,32 +520,39 @@ func TestMessagesIntegration(t *testing.T) {
 			t.Errorf("first submit Kind = %q, want %q", first.Src.Kind, messages.SubmitKindMessagesAutoAck)
 		}
 		if !first.Src.SkipDedup {
-			t.Error("first auto-ACK SubmitSource.SkipDedup = false, want true (APRS101 §14.2)")
+			t.Error("first auto-ACK SubmitSource.SkipDedup = false, want true (spacing is enforced by the preflight, not the governor)")
 		}
 
-		// Second copy (identical) — router's dedup cache suppresses the
-		// Insert but still emits another auto-ACK. This is the
-		// "ack every copy" contract.
+		// Second copy (identical), as relayed by another digipeater a
+		// moment later — router's dedup cache suppresses the Insert and
+		// the preflight spaces repeat ACKs by messages.AutoAckSpacing
+		// (APRS101 ch. 14, "Multiple Acknowledgements"), so no second ACK.
 		pkt2 := makeInboundMessage(t, "W1ABC", "N0CALL", "hi there", "042")
 		tctx.msgSvc.Router().SendPacket(context.Background(), pkt2)
+
+		// A different message afterwards proves the duplicate has been
+		// processed (the router consumes its queue in order): the next
+		// submit must be the ACK for 043, not a second ACK for 042.
+		pkt3 := makeInboundMessage(t, "W1ABC", "N0CALL", "next one", "043")
+		tctx.msgSvc.Router().SendPacket(context.Background(), pkt3)
 		tctx.sink.waitForSubmit(t, 2, testWait)
-		second := tctx.sink.list()[1]
-		if second.Src.Kind != messages.SubmitKindMessagesAutoAck {
-			t.Errorf("second submit Kind = %q, want %q", second.Src.Kind, messages.SubmitKindMessagesAutoAck)
+		subs := tctx.sink.list()
+		if len(subs) != 2 {
+			t.Fatalf("submits = %d, want 2 (ack042 once, then ack043)", len(subs))
 		}
-		if !second.Src.SkipDedup {
-			t.Error("second auto-ACK SkipDedup = false; governor would suppress it and APRS101 §14.2 would be violated")
+		if got := string(subs[1].Frame.Info); !strings.HasSuffix(got, ":ack043") {
+			t.Errorf("second submit info = %q, want the ack for 043; a repeat ack042 inside the spacing window is not allowed", got)
 		}
 
-		// The store should show exactly one inbound row (dedup suppressed
-		// the second Insert) — with AckState='none' (inbound rows never
+		// The store should show exactly two inbound rows (dedup suppressed
+		// the duplicate Insert) — with AckState='none' (inbound rows never
 		// get AckState flipped; the state column is outbound-only).
 		rows, _, err := tctx.msgStore.List(context.Background(), messages.Filter{Folder: messages.FolderInbox})
 		if err != nil {
 			t.Fatalf("List: %v", err)
 		}
-		if len(rows) != 1 {
-			t.Errorf("inbox rows = %d, want 1 (dedup should suppress duplicates)", len(rows))
+		if len(rows) != 2 {
+			t.Errorf("inbox rows = %d, want 2 (dedup should suppress duplicates)", len(rows))
 		}
 	})
 

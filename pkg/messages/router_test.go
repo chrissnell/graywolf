@@ -10,6 +10,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/prometheus/client_golang/prometheus/testutil"
+
 	"github.com/chrissnell/graywolf/pkg/aprs"
 	"github.com/chrissnell/graywolf/pkg/ax25"
 	"github.com/chrissnell/graywolf/pkg/configstore"
@@ -773,8 +775,8 @@ func TestRouterReplyAckTacticalSetsReceivedByCallOnly(t *testing.T) {
 	}
 }
 
-func TestRouterDedupWindowSuppressesInsertButStillACKs(t *testing.T) {
-	r, store, sink, _, _, _, cleanup := buildRouter(t, "N0CALL", nil)
+func TestRouterDedupWindowSuppressesInsertAndSpacesACKs(t *testing.T) {
+	r, store, sink, _, clock, _, cleanup := buildRouter(t, "N0CALL", nil)
 	defer cleanup()
 
 	pkt := makeMessagePacket(t, "W1ABC", "N0CALL", "hello", "001", aprs.DirectionRF)
@@ -784,21 +786,33 @@ func TestRouterDedupWindowSuppressesInsertButStillACKs(t *testing.T) {
 		return len(ms) == 1
 	}, "first insert")
 
-	// Send a byte-for-byte duplicate — within the 30 s window.
+	// A relayed copy a few seconds later: no new row, and no second ACK
+	// inside AutoAckSpacing (APRS101 ch. 14, "Multiple Acknowledgements").
+	clock.Advance(5 * time.Second)
 	pkt2 := makeMessagePacket(t, "W1ABC", "N0CALL", "hello", "001", aprs.DirectionRF)
 	_ = r.SendPacket(context.Background(), pkt2)
+	waitFor(t, time.Second, func() bool {
+		return testutil.ToFloat64(r.preflight.AutoAcksSuppressed()) == 1
+	}, "second copy processed")
+	if got := len(sink.list()); got != 1 {
+		t.Fatalf("copy within %s: want 1 auto-ACK, got %d", AutoAckSpacing, got)
+	}
 
+	// The sender retries after the spacing: still no new row, but it is
+	// acknowledged again in case our first ACK was lost.
+	clock.Advance(AutoAckSpacing)
+	pkt3 := makeMessagePacket(t, "W1ABC", "N0CALL", "hello", "001", aprs.DirectionRF)
+	_ = r.SendPacket(context.Background(), pkt3)
 	waitFor(t, time.Second, func() bool {
 		return len(sink.list()) >= 2
-	}, "second auto-ACK")
+	}, "auto-ACK for the retry")
 
 	ms, _, _ := store.List(context.Background(), Filter{})
 	if len(ms) != 1 {
-		t.Fatalf("dedup must suppress second Insert, got %d rows", len(ms))
+		t.Fatalf("dedup must suppress repeat Inserts, got %d rows", len(ms))
 	}
-	// APRS101 §14.2: both copies get acked.
-	if got := len(sink.list()); got < 2 {
-		t.Fatalf("want 2 auto-ACKs, got %d", got)
+	if got := len(sink.list()); got != 2 {
+		t.Fatalf("want 2 auto-ACKs (first copy + retry), got %d", got)
 	}
 }
 

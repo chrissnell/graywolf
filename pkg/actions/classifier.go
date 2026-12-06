@@ -99,8 +99,9 @@ func (c *Classifier) Classify(ctx context.Context, pkt *aprs.DecodedAPRSPacket) 
 	sender := strings.ToUpper(strings.TrimSpace(innerSource))
 	channel := uint32(pkt.Channel)
 
-	// Preflight: send auto-ACK on every copy (APRS101 §14.2 — ack each
-	// retry/duplicate so the sender stops resending). Then dedup on
+	// Preflight: auto-ACK every copy, spaced by messages.AutoAckSpacing
+	// (APRS101 ch. 14, "Multiple Acknowledgements": a retry after the
+	// spacing is acked again so the sender stops resending). Then dedup on
 	// (from, msgid, text_hash). A dedup hit consumes the packet without
 	// running the executor again — the first copy already replied.
 	if c.cfg.Preflight != nil {

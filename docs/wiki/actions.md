@@ -81,7 +81,7 @@ RF or IS frame
   -> aprs.Parse
   -> classifier.Classify(pkt)
        hit on @@ + addressed-to-us?
-         -> messages.Preflight.SendAutoAck (every copy)
+         -> messages.Preflight.SendAutoAck (every copy, repeats spaced 30 s)
          -> messages.Preflight.CheckDedup
               hit?  -> consumed, no Submit (first copy already replied)
               miss? -> runner.Submit (or Reply for short-circuits)
@@ -110,8 +110,11 @@ the router entirely, so the action sender never saw an ACK and kept
 retrying every 30 s for ~5 min. iGate fan-out compounded the problem
 by delivering 3-10 identical copies. Each copy executed the action
 (or, after the first, bounced as `rate_limited`). The preflight
-collapses the storm: every copy is acked (APRS101 §14.2), but only
-the first copy reaches the runner.
+collapses the storm: the first copy is acked, repeat ACKs for the
+same (transport, peer, msg_id) are spaced by `messages.AutoAckSpacing`
+(30 s, APRS101 ch. 14 "Multiple Acknowledgements") so a retry after
+the spacing is acked again, and only the first copy reaches the
+runner.
 
 Classifier hooks live in:
 - RF: [`../../pkg/app/rxfanout.go`](../../pkg/app/rxfanout.go)
