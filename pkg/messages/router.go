@@ -98,7 +98,8 @@ const (
 	// inter-attempt interval lets every retry slip through and persist
 	// as a duplicate row, because each miss extends the expiry by only
 	// one window. Keep this ≥ the longest realistic retry span so the
-	// auto-ACK path alone handles repeated copies (APRS101 §14.2).
+	// auto-ACK path alone handles repeated copies (APRS101 ch. 14,
+	// spaced by AutoAckSpacing).
 	DefaultRouterDedupWindow = 5 * time.Minute
 
 	// defaultRouterLogThrottle caps the drop-log rate.
@@ -412,7 +413,8 @@ func (r *Router) classify(ctx context.Context, pkt *aprs.DecodedAPRSPacket) {
 	}
 
 	// Step 3 — Dedup window on (from, msgid, text_hash). A hit skips
-	// Insert but still emits auto-ACK (APRS101 §14.2: ack every copy).
+	// Insert but still reaches auto-ACK: APRS101 ch. 14 acknowledges each
+	// instance of a message, with repeat ACKs spaced by AutoAckSpacing.
 	dedupHit := false
 	if effMsg.MessageID != "" {
 		dedupHit = r.preflight.CheckDedup(source, effMsg.MessageID, effMsg.Text)

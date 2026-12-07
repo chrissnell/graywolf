@@ -715,9 +715,10 @@ func TestClassifierDedupSecondCopyNoSubmit(t *testing.T) {
 	if !c.Classify(context.Background(), dup) {
 		t.Fatal("dup must still be consumed")
 	}
-	// APRS101 §14.2 — every copy is acked.
-	if got := len(sink.list()); got != 2 {
-		t.Fatalf("auto-ACK count after dup = %d, want 2", got)
+	// APRS101 ch. 14: repeat ACKs are spaced by AutoAckSpacing, so an
+	// immediate duplicate is not acked again.
+	if got := len(sink.list()); got != 1 {
+		t.Fatalf("auto-ACK count after dup = %d, want 1", got)
 	}
 	if got := len(sub.submits); got != 1 {
 		t.Fatalf("Submit count after dup = %d, want 1 (dedup must suppress)", got)
@@ -738,11 +739,13 @@ func TestClassifierMissingMsgIDSkipsACKAndDedup(t *testing.T) {
 	}
 }
 
-// TestClassifierThreeIdenticalCopiesACKThriceFireOnce models the
-// operational failure: an action sender retries while iGate fan-out
-// delivers extra copies. The classifier must ACK every copy (so the
-// sender stops retrying) but only fire the executor on the first copy.
-func TestClassifierThreeIdenticalCopiesACKThriceFireOnce(t *testing.T) {
+// TestClassifierThreeIdenticalCopiesACKOnceFireOnce models the
+// operational failure: iGate and digipeater fan-out delivers extra
+// copies of one transmission within seconds. The classifier ACKs the
+// first copy, spaces repeat ACKs by messages.AutoAckSpacing (a sender
+// retry after the spacing is acked again; see the preflight tests), and
+// fires the executor only once.
+func TestClassifierThreeIdenticalCopiesACKOnceFireOnce(t *testing.T) {
 	pf, sink, _ := newClassifierTestPreflight(t)
 	c, sub := newClassifierWithPreflight(t, pf)
 
@@ -753,8 +756,8 @@ func TestClassifierThreeIdenticalCopiesACKThriceFireOnce(t *testing.T) {
 		}
 	}
 
-	if got := len(sink.list()); got != 3 {
-		t.Fatalf("auto-ACK count after 3 copies = %d, want 3", got)
+	if got := len(sink.list()); got != 1 {
+		t.Fatalf("auto-ACK count after 3 copies = %d, want 1", got)
 	}
 	if got := len(sub.submits); got != 1 {
 		t.Fatalf("Submit count after 3 copies = %d, want 1", got)

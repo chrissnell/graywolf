@@ -400,9 +400,11 @@ consumed before the messages router sees it. No `messages.in` row is
 written for that packet. The classifier and the messages router share
 one [`messages.Preflight`](../../pkg/messages/preflight.go) instance
 constructed by `messages.Service`, so a consumed Actions packet still
-gets an auto-ACK on every copy and a `(from, msgid, text_hash)` dedup
-verdict — the first copy reaches the runner, every subsequent copy
-within the dedup window is ACKed and silently dropped (APRS101 §14.2).
+gets an auto-ACK and a `(from, msgid, text_hash)` dedup verdict — the
+first copy reaches the runner, every subsequent copy within the dedup
+window is silently dropped, and it is ACKed again only once
+`messages.AutoAckSpacing` (30 s) has passed since the last ACK for that
+message (APRS101 ch. 14, "Multiple Acknowledgements").
 
 *Why:* Actions are operator-controlled command channels, not
 correspondence; surfacing every Action invocation in the inbox would
@@ -429,6 +431,14 @@ Any new inbound discriminator that diverts traffic before
 auto-ACK and consult the dedup ring via `messages.Preflight`, or
 iGate-relayed duplicates will re-fire its handlers and the original
 sender will retry forever.
+
+Repeat auto-ACKs for the same (transport, peer, msg_id) are spaced by
+`messages.AutoAckSpacing` (30 s) inside `Preflight.SendAutoAck`, per
+APRS101 ch. 14 ("multiple message acknowledgements should be separated
+by at least 30 seconds"). Copies relayed by several digipeaters and
+iGates arrive seconds apart; acking each one only adds airtime, because
+digipeaters and APRS-IS drop the repeats as duplicates. Do not bypass
+the spacing (for example by calling the TX sink directly).
 
 Source: [`../../pkg/messages/preflight.go`](../../pkg/messages/preflight.go),
 [`../../pkg/messages/service.go`](../../pkg/messages/service.go)

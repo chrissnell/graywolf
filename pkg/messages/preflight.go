@@ -19,13 +19,29 @@ import (
 	"github.com/chrissnell/graywolf/pkg/txgovernor"
 )
 
+// AutoAckSpacing is the minimum interval between two auto-ACKs for the
+// same message, keyed on (transport, peer, msg_id). APRS101 ch. 14,
+// "Multiple Acknowledgements": a station acknowledges each instance of
+// a message it receives, but "multiple message acknowledgements should
+// be separated by at least 30 seconds (this is because some network
+// components such as digipeaters will suppress duplicated messages
+// within a 30-second period)".
+//
+// One transmission relayed by several digipeaters and iGates reaches
+// us as copies a few seconds apart. Without spacing each copy triggers
+// its own ACK, which digipeaters and APRS-IS then drop as duplicates:
+// airtime spent for nothing. A sender's retry arriving after the
+// spacing still gets a fresh ACK, in case our first one was lost.
+const AutoAckSpacing = 30 * time.Second
+
 // Preflight is the inbound-message preflight: a shared cache of
 // (from, msg_id, text_hash) tuples plus the transport for auto-ACKs.
 // Both messages.Router and actions.Classifier consult the same
 // instance so an @@-prefixed packet that the classifier consumes
 // still gets ACKed and dedup-suppressed exactly the way a normal
-// message would. APRS101 §14.2 — every copy is acked even when the
-// original was already deduped.
+// message would. Copies that the dedup has already seen are still
+// acknowledged, subject to AutoAckSpacing (APRS101 ch. 14, "Multiple
+// Acknowledgements").
 type Preflight struct {
 	cfg PreflightConfig
 
@@ -37,8 +53,14 @@ type Preflight struct {
 	dedupMu  sync.Mutex
 	dedupMap map[string]time.Time
 
-	mAutoAckSent prometheus.Counter
-	mDedupHits   prometheus.Counter
+	// ackMu guards lastAck: the time of the last auto-ACK sent per
+	// (transport, peer, msg_id), used to enforce AutoAckSpacing.
+	ackMu   sync.Mutex
+	lastAck map[string]time.Time
+
+	mAutoAckSent       prometheus.Counter
+	mAutoAckSuppressed prometheus.Counter
+	mDedupHits         prometheus.Counter
 }
 
 // PreflightConfig captures the preflight's collaborators.
@@ -97,6 +119,7 @@ func NewPreflight(cfg PreflightConfig) (*Preflight, error) {
 		clock:    clock,
 		dedupWin: win,
 		dedupMap: make(map[string]time.Time),
+		lastAck:  make(map[string]time.Time),
 	}
 	p.autoAckCh.Store(ch)
 	if err := p.initMetrics(cfg.Registerer); err != nil {
@@ -110,6 +133,10 @@ func (p *Preflight) initMetrics(reg prometheus.Registerer) error {
 		Name: "messages_preflight_autoack_sent_total",
 		Help: "Auto-ACK frames submitted by the messages preflight.",
 	})
+	p.mAutoAckSuppressed = prometheus.NewCounter(prometheus.CounterOpts{
+		Name: "messages_preflight_autoack_suppressed_total",
+		Help: "Auto-ACKs not sent because the same ACK went out less than AutoAckSpacing ago.",
+	})
 	p.mDedupHits = prometheus.NewCounter(prometheus.CounterOpts{
 		Name: "messages_preflight_dedup_hits_total",
 		Help: "Inbound APRS message packets suppressed by the preflight (from,msgid,text_hash) dedup window.",
@@ -117,7 +144,7 @@ func (p *Preflight) initMetrics(reg prometheus.Registerer) error {
 	if reg == nil {
 		return nil
 	}
-	for _, c := range []prometheus.Collector{p.mAutoAckSent, p.mDedupHits} {
+	for _, c := range []prometheus.Collector{p.mAutoAckSent, p.mAutoAckSuppressed, p.mDedupHits} {
 		if err := reg.Register(c); err != nil {
 			are := prometheus.AlreadyRegisteredError{}
 			if !errors.As(err, &are) {
@@ -147,6 +174,9 @@ func (p *Preflight) DedupHits() prometheus.Counter { return p.mDedupHits }
 
 // AutoAcksSent returns the live auto-ACK counter for tests.
 func (p *Preflight) AutoAcksSent() prometheus.Counter { return p.mAutoAckSent }
+
+// AutoAcksSuppressed returns the live spaced-out auto-ACK counter for tests.
+func (p *Preflight) AutoAcksSuppressed() prometheus.Counter { return p.mAutoAckSuppressed }
 
 // CheckDedup consults the (from, msg_id, text_hash) cache. Returns
 // true on a hit. Always records the current tuple so the next
@@ -182,6 +212,9 @@ func preflightDedupKey(fromCall, msgID, text string) string {
 // otherwise); IS inbound acks via IGateSender. Empty msgID is a
 // no-op. Mirroring an IS-sourced ack onto RF would waste local
 // airtime on a channel the correspondent cannot hear.
+//
+// An ACK for the same (transport, peer, msgID) is sent at most once
+// per AutoAckSpacing; copies arriving sooner are counted and skipped.
 func (p *Preflight) SendAutoAck(
 	ctx context.Context,
 	pkt *aprs.DecodedAPRSPacket,
@@ -199,8 +232,13 @@ func (p *Preflight) SendAutoAck(
 		if p.cfg.IGateSender == nil {
 			return
 		}
+		key, at, ok := p.reserveAck("is", peerCall, msgID)
+		if !ok {
+			return
+		}
 		line := preflightAckTNC2(ourCall, peerCall, msgID)
 		if err := p.cfg.IGateSender.SendLine(line); err != nil {
+			p.releaseAck(key, at)
 			p.logger.Debug("preflight auto-ACK IS mirror failed",
 				"error", err, "peer", peerCall, "msgid", msgID)
 			return
@@ -208,8 +246,13 @@ func (p *Preflight) SendAutoAck(
 		p.mAutoAckSent.Inc()
 		return
 	}
+	key, at, ok := p.reserveAck("rf", peerCall, msgID)
+	if !ok {
+		return
+	}
 	frame, err := preflightAckFrame(ourCall, peerCall, msgID)
 	if err != nil {
+		p.releaseAck(key, at)
 		p.logger.Warn("preflight auto-ACK encode failed",
 			"error", err, "peer", peerCall, "msgid", msgID)
 		return
@@ -224,11 +267,49 @@ func (p *Preflight) SendAutoAck(
 		SkipDedup: true,
 	}
 	if err := p.cfg.TxSink.Submit(ctx, ch, frame, src); err != nil {
+		p.releaseAck(key, at)
 		p.logger.Warn("preflight auto-ACK submit failed",
 			"error", err, "peer", peerCall, "msgid", msgID)
 		return
 	}
 	p.mAutoAckSent.Inc()
+}
+
+// reserveAck enforces AutoAckSpacing. It reports whether an ACK for
+// (transport, peer, msgID) may be sent now and, if so, records the
+// current time as its send time before returning, so concurrent copies
+// cannot both pass. On a failed send the caller undoes the reservation
+// with releaseAck, letting the next copy try again. Expired entries are
+// evicted during the pass.
+func (p *Preflight) reserveAck(transport, peerCall, msgID string) (key string, at time.Time, ok bool) {
+	key = transport + "|" + strings.ToUpper(peerCall) + "|" + msgID
+	p.ackMu.Lock()
+	defer p.ackMu.Unlock()
+	now := p.clock.Now()
+	for k, sent := range p.lastAck {
+		if now.Sub(sent) >= AutoAckSpacing {
+			delete(p.lastAck, k)
+		}
+	}
+	if sent, seen := p.lastAck[key]; seen && now.Sub(sent) < AutoAckSpacing {
+		p.mAutoAckSuppressed.Inc()
+		p.logger.Debug("preflight auto-ACK skipped: same ACK sent recently",
+			"peer", peerCall, "msgid", msgID, "transport", transport,
+			"since", now.Sub(sent), "spacing", AutoAckSpacing)
+		return key, time.Time{}, false
+	}
+	p.lastAck[key] = now
+	return key, now, true
+}
+
+// releaseAck undoes a reservation made by reserveAck at time at,
+// unless a later ACK has replaced it in the meantime.
+func (p *Preflight) releaseAck(key string, at time.Time) {
+	p.ackMu.Lock()
+	defer p.ackMu.Unlock()
+	if sent, seen := p.lastAck[key]; seen && sent.Equal(at) {
+		delete(p.lastAck, key)
+	}
 }
 
 func preflightAckFrame(ourCall, peerCall, msgID string) (*ax25.Frame, error) {

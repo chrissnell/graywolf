@@ -146,6 +146,15 @@
       acknowledged, timed out, or was rejected.
     </p>
 
+    <p>
+      Incoming DMs are acknowledged as soon as they are heard. The same
+      message often arrives several times within a few seconds, relayed
+      by different digipeaters and iGates; graywolf acknowledges it once
+      and then waits at least 30 seconds before acknowledging it again,
+      as the APRS specification asks. If the sender resends after that,
+      it gets a fresh acknowledgment, in case the first one was lost.
+    </p>
+
     <div class="screenshot">
       <img src="img/messages-dm.png" alt="A direct-message conversation with W1ABC-9: outbound messages on the right, inbound on the left, with delivery status on each" />
       <div class="caption">A 1:1 DM. Your messages appear on the right; delivery status sits under each one.</div>
