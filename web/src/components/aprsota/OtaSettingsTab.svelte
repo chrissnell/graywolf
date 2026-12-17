@@ -106,9 +106,12 @@
       <div>
         <h3>Optional HTTP API (aprsota.org)</h3>
         <p class="muted">
-          Core APRS OTA works 100% over APRS messages without a token. Adding a free API token from
-          <a href="https://aprsota.org/handbook/api" target="_blank" rel="noopener">aprsota.org/handbook/api</a>
-          unlocks live map-rich ops, upcoming plans, recent ops, and operator scoreboards.
+          Core APRS OTA works 100% over APRS messages without a token. The aprsota.org HTTP API
+          needs an API token, which is free but not self-serve: email the aprsota.org operator as
+          described in the
+          <a href="https://aprsota.org/handbook/api" target="_blank" rel="noopener">API handbook</a>
+          to get one. It unlocks live map-rich ops, upcoming plans, recent ops, and operator scoreboards.
+          Keep the token private; it is stored on this Graywolf install only.
         </p>
       </div>
       <Badge variant={config.has_token ? 'success' : 'secondary'}>
@@ -141,6 +144,7 @@
       <span>Anonymous <code>OTA-User</code> ID:</span>
       <code>{config.ota_user_id || '—'}</code>
     </div>
+    <p class="hint">A random ID sent with API requests. It holds no callsign or other personal data.</p>
   </section>
 
   <section class="card">

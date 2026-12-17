@@ -12,7 +12,10 @@ Graywolf integrates with [APRS On The Air](https://aprsota.org/) using both the 
    - Hosted QSOs are logged when we send `QSL`, not on a bot confirmation (success is silent). Repeat sends still transmit but log only once per base callsign per op (`Service.logHostQSO`; without a known op start the window is `MaxOpMinutes`).
 
 2. **Optional HTTP JSON API (`/api/v1/*`)**
-   - Configured in Settings with a Bearer token (`aprsota_...`) and an auto-generated opaque UUIDv4 `OTA-User` header (no PII).
+   - Optional for Graywolf, but every `/api/v1/*` endpoint needs a token (only `/api/v1/openapi.json` is open). Tokens are free but issued by email from the aprsota.org operator, per project, so a user cannot self-serve one. Handbook: <https://aprsota.org/handbook/api> (pages `api-now`, `api-operators`, `api-ops`, `api-objects` list the endpoints and field shapes).
+   - Treat the token as a secret: never commit it (tests use dummy values like `aprsota_good`), never put it in a URL or ship it to the browser. It lives in `aprs_ota_config` and is never synced.
+   - Configured in Settings with a Bearer token (`aprsota_...`) and an auto-generated opaque UUIDv4 `OTA-User` header (no PII; aprsota.org forbids callsigns or any personal identifier there, 64 chars max).
+   - Response shapes follow the handbook: for example `OpDetail.countries` is a count (integer), not a list. When aprsota.org adds fields the structs in `httpapi.go` can ignore them (`/api/v1` only grows).
    - `pkg/aprsota/httpapi.go` executes all `aprsota.org` requests server-side (aprsota.org sends no CORS headers; raw `api_token` is never returned to the browser).
    - Honors `ETag` / `If-None-Match` (`304`), `Cache-Control` `max-age`, `429 Retry-After`, and enforces a 60-second poll floor on `/api/v1/now`.
    - Live ops from `/api/v1/now` merge with RF `CQ!`/`INFO!` ops in `Service.Snapshot`.

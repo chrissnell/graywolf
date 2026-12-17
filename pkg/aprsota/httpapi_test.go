@@ -10,6 +10,23 @@ import (
 	"time"
 )
 
+// The op detail response carries "countries" as a number (handbook, api-objects).
+func TestGetOperatorOpDecodesCountryCount(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"callsign":"K0TFU","station":"K0TFU-6","number":12,"state":"ended","qsos":3,"incomplete":0,"points":5,"url":"https://aprsota.org/K0TFU/ops/12","host":{"callsign":"K0TFU","first_heard_at":null,"last_heard_at":null,"url":"https://aprsota.org/K0TFU"},"entries":[{"host":"K0TFU","host_station":"K0TFU-6","op_number":12,"chaser":"KV4S","chaser_station":"KV4S-7","number":null,"state":"unanswered","chased_at":"2026-12-02T19:00:00Z","points":0,"stamps":[],"combos":[],"repeat":false,"url":null}],"countries":4}`))
+	}))
+	defer srv.Close()
+
+	got, err := NewHTTPClient().GetOperatorOp(context.Background(), srv.URL, "aprsota_good", "uuid-1234", "K0TFU", 12)
+	if err != nil {
+		t.Fatalf("GetOperatorOp: %v", err)
+	}
+	if got.Countries != 4 || len(got.Entries) != 1 || got.Host.Callsign != "K0TFU" {
+		t.Fatalf("unexpected op detail: %+v", got)
+	}
+}
+
 func TestHTTPClientHeadersETagFloorAndErrors(t *testing.T) {
 	var hits atomic.Int32
 	var gotAuth, gotUser string

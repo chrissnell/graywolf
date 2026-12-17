@@ -136,7 +136,7 @@ type OpDetail struct {
 	Op
 	Host      OperatorSummary `json:"host"`
 	Entries   []APIQSO        `json:"entries"`
-	Countries []Country       `json:"countries"`
+	Countries int             `json:"countries"` // count of countries worked, not a list
 }
 
 // Totals holds lifetime operator totals.
