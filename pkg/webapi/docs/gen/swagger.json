@@ -9713,10 +9713,8 @@
                     "type": "string"
                 },
                 "countries": {
-                    "type": "array",
-                    "items": {
-                        "$ref": "#/definitions/aprsota.Country"
-                    }
+                    "description": "count of countries worked, not a list",
+                    "type": "integer"
                 },
                 "country": {
                     "$ref": "#/definitions/aprsota.Country"

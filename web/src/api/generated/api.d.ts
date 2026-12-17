@@ -2574,7 +2574,8 @@ export interface components {
         "aprsota.OpDetail": {
             callsign?: string;
             card_image_url?: string;
-            countries?: components["schemas"]["aprsota.Country"][];
+            /** @description count of countries worked, not a list */
+            countries?: number;
             country?: components["schemas"]["aprsota.Country"];
             description?: string;
             end_reason?: string;
