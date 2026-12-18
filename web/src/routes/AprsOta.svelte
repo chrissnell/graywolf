@@ -132,11 +132,31 @@
     }
   }
 
+  // With an API token, ask aprsota.org who is live while the page is on screen.
+  // The server answers from cache inside 60 s, so wait a little longer than that.
+  const LIVE_REFRESH_MS = 65_000;
+  let lastLiveRefresh = 0;
+
+  async function autoRefreshLive() {
+    if (!cfg.has_token || document.visibilityState !== 'visible') return;
+    if (Date.now() - lastLiveRefresh < LIVE_REFRESH_MS) return;
+    lastLiveRefresh = Date.now();
+    try {
+      const next = await refreshAprsOtaNow();
+      if (next) {
+        snap = next;
+        aprsOtaStore.setFromSnapshot(next);
+      }
+    } catch {
+      // Stay quiet; the next round tries again and Refresh reports errors.
+    }
+  }
+
   onMount(() => {
-    loadAll();
-    const timer = setInterval(() => loadAll(true), 10_000);
+    loadAll().then(autoRefreshLive);
+    const timer = setInterval(() => loadAll(true).then(autoRefreshLive), 10_000);
     // Replies that arrived while the window was hidden are read on return.
-    const onVisible = () => { markConsoleRead(); };
+    const onVisible = () => { markConsoleRead(); autoRefreshLive(); };
     document.addEventListener('visibilitychange', onVisible);
     return () => {
       clearInterval(timer);
