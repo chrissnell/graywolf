@@ -19,6 +19,7 @@ import (
 	"github.com/chrissnell/graywolf/pkg/app/ingress"
 	"github.com/chrissnell/graywolf/pkg/app/txbackend"
 	"github.com/chrissnell/graywolf/pkg/aprs"
+	"github.com/chrissnell/graywolf/pkg/aprsota"
 	"github.com/chrissnell/graywolf/pkg/ax25"
 	"github.com/chrissnell/graywolf/pkg/ax25conn"
 	"github.com/chrissnell/graywolf/pkg/beacon"
@@ -645,9 +646,17 @@ func (a *App) wireServicesInner(ctx context.Context) error {
 		a.beaconSched.SetISSink(newBeaconISSink(ig, a.plog))
 	}
 
+	// --- APRS OTA service (optional; wired before messages) -----------
+	if err := a.wireAprsOta(ctx); err != nil {
+		a.logger.Warn("aprsota service init failed", "error", err)
+	}
+
 	// --- Messages service ---------------------------------------------
 	if err := a.wireMessages(ctx); err != nil {
 		return err
+	}
+	if a.aprsOtaSvc != nil && a.msgSvc != nil {
+		a.aprsOtaSvc.SetMessageSender(a.msgSvc)
 	}
 
 	// Demo mode: seed a canned DM conversation so the Messages screen
@@ -1059,6 +1068,33 @@ func (a *App) rfAvailability() messages.RFAvailability {
 	return rfAvailabilityAdapter{bridge: a.bridge, reg: reg}
 }
 
+func (a *App) wireAprsOta(_ context.Context) error {
+	ourCall := func() string {
+		c, err := a.store.ResolveStationCallsign(context.Background())
+		if err != nil {
+			return ""
+		}
+		return c
+	}
+	var beaconSend aprsota.BeaconSendFunc
+	if a.beaconSched != nil {
+		beaconSend = a.beaconSched.SendNow
+	}
+	svc, err := aprsota.NewService(aprsota.ServiceConfig{
+		DB:            a.store.DB(),
+		OurCall:       ourCall,
+		Position:      a.stationPos,
+		Beacons:       a.store,
+		BeaconSendNow: beaconSend,
+		Logger:        a.logger.With("component", "aprsota"),
+	})
+	if err != nil {
+		return err
+	}
+	a.aprsOtaSvc = svc
+	return nil
+}
+
 func (a *App) wireMessages(ctx context.Context) error {
 	a.msgStore = messages.NewStore(a.store.DB())
 	a.messagesReload = make(chan struct{}, 1)
@@ -1108,6 +1144,11 @@ func (a *App) wireMessages(ctx context.Context) error {
 	// which Sender already handles by marking the row failed.
 	var igSender messages.IGateLineSender = a.igateLineSender
 
+	var otaObserver messages.InboundObserver
+	if a.aprsOtaSvc != nil {
+		otaObserver = a.aprsOtaSvc
+	}
+
 	svc, err := messages.NewService(messages.ServiceConfig{
 		Store:        a.msgStore,
 		ConfigStore:  a.store,
@@ -1125,10 +1166,11 @@ func (a *App) wireMessages(ctx context.Context) error {
 			}
 			return a.resolveTxChannel(rctx, configured)
 		},
-		IGatePasscode: passcode,
-		OurCall:       ourCall,
-		ChannelModes:  a.store,
-		LocalTxRing:   a.msgLocalRing, // shared with iGate.Config.LocalOrigin
+		IGatePasscode:   passcode,
+		OurCall:         ourCall,
+		ChannelModes:    a.store,
+		LocalTxRing:     a.msgLocalRing, // shared with iGate.Config.LocalOrigin
+		InboundObserver: otaObserver,
 	})
 	if err != nil {
 		return fmt.Errorf("messages service init: %w", err)
@@ -1440,6 +1482,9 @@ func (a *App) wireHTTP(ctx context.Context) error {
 		apiSrv.SetMessagesReload(a.messagesReload)
 	}
 	apiSrv.SetMessagesBotDirectory(messages.DefaultBotDirectory)
+	if a.aprsOtaSvc != nil {
+		apiSrv.SetAprsOtaService(a.aprsOtaSvc)
+	}
 
 	// AX.25 connected-mode session manager: required by the
 	// /api/ax25/terminal WebSocket handler. Constructed earlier in

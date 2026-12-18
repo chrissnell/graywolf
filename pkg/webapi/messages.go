@@ -168,15 +168,20 @@ func (s *Server) listMessages(w http.ResponseWriter, r *http.Request) {
 		s.internalError(w, r, "list messages", err)
 		return
 	}
-	changes := make([]dto.MessageChange, len(rows))
-	for i, row := range rows {
+	// Filtered after the query so the cursor still advances past hidden rows.
+	inbox := f.ThreadKey == "" && f.Peer == ""
+	changes := make([]dto.MessageChange, 0, len(rows))
+	for _, row := range rows {
+		if inbox && s.ownedByAprsOta(row.ThreadKind, row.ThreadKey) {
+			continue
+		}
 		rowCopy := row
 		msg := dto.MessageFromModel(rowCopy)
 		kind := "created"
 		if !row.UpdatedAt.IsZero() && row.UpdatedAt.After(row.CreatedAt.Add(time.Millisecond)) {
 			kind = "updated"
 		}
-		changes[i] = dto.MessageChange{ID: row.ID, Kind: kind, Message: &msg}
+		changes = append(changes, dto.MessageChange{ID: row.ID, Kind: kind, Message: &msg})
 	}
 	writeJSON(w, http.StatusOK, dto.MessageListResponse{Cursor: cursor, Changes: changes})
 }
@@ -595,6 +600,9 @@ func (s *Server) listConversations(w http.ResponseWriter, r *http.Request) {
 	out := make([]dto.ConversationSummary, 0, len(summaries)+len(enabledTacticals))
 	seenTactical := make(map[string]struct{}, len(summaries))
 	for _, sm := range summaries {
+		if s.ownedByAprsOta(sm.ThreadKind, sm.ThreadKey) {
+			continue
+		}
 		alias := ""
 		if sm.ThreadKind == messages.ThreadKindTactical {
 			alias = aliases[sm.ThreadKey]
@@ -678,6 +686,9 @@ func (s *Server) streamMessageEvents(w http.ResponseWriter, r *http.Request) {
 		case evt, ok := <-ch:
 			if !ok {
 				return
+			}
+			if s.ownedByAprsOta(evt.ThreadKind, evt.ThreadKey) {
+				continue
 			}
 			// Build a MessageChange envelope — deleted events omit the
 			// message body; everything else fetches the row so the

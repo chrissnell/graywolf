@@ -13,6 +13,7 @@ import (
 	"github.com/chrissnell/graywolf/pkg/app/ingress"
 	"github.com/chrissnell/graywolf/pkg/app/txbackend"
 	"github.com/chrissnell/graywolf/pkg/aprs"
+	"github.com/chrissnell/graywolf/pkg/aprsota"
 	"github.com/chrissnell/graywolf/pkg/ax25conn"
 	"github.com/chrissnell/graywolf/pkg/beacon"
 	"github.com/chrissnell/graywolf/pkg/configstore"
@@ -157,6 +158,7 @@ type App struct {
 	msgSvc       *messages.Service
 	msgStore     *messages.Store
 	msgLocalRing *messages.LocalTxRing
+	aprsOtaSvc   *aprsota.Service
 
 	// --- Actions service ---------------------------------------------------
 	// actions is the inbound classifier + per-Action runner that diverts

@@ -121,6 +121,10 @@ type Server struct {
 	// /api/remote-actions/* handlers return 503 via requireRemoteActions.
 	remoteActions *remoteactions.Service
 
+	// aprsOta is the APRS OTA (aprsota.org) service. Wired post-construction
+	// via SetAprsOtaService; handlers return 503 when nil.
+	aprsOta AprsOtaService
+
 	// btSource enumerates bonded Bluetooth devices for
 	// GET /api/kiss/bonded-bt-devices. Wired post-construction via
 	// SetBtSource by pkg/app on Android builds; nil elsewhere, in which
@@ -330,6 +334,7 @@ func (s *Server) RegisterRoutes(mux *http.ServeMux) {
 	s.registerRemoteActionsMacros(mux)
 	s.registerRemoteActionsOTP(mux)
 	s.registerStorageUsage(mux)
+	s.registerAprsOta(mux)
 
 	mux.HandleFunc("GET /api/health", s.handleHealth)
 	mux.HandleFunc("GET /api/status", s.handleStatus)

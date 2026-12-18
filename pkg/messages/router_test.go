@@ -1484,3 +1484,58 @@ func TestBuildAckTNC2(t *testing.T) {
 		})
 	}
 }
+
+type fakeInboundObserver struct {
+	mu    sync.Mutex
+	calls []string
+}
+
+func (f *fakeInboundObserver) ObserveInboundMessage(_ context.Context, _ *aprs.DecodedAPRSPacket, source string, msg *aprs.Message) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.calls = append(f.calls, source+":"+msg.Text)
+}
+
+func TestRouter_InboundObserver(t *testing.T) {
+	cs, err := configstore.OpenMemory()
+	if err != nil {
+		t.Fatalf("OpenMemory: %v", err)
+	}
+	t.Cleanup(func() { _ = cs.Close() })
+	store := NewStore(cs.DB())
+	obs := &fakeInboundObserver{}
+	r, err := NewRouter(RouterConfig{
+		Store:           store,
+		TxSink:          &fakeTxSink{},
+		IGateSender:     &fakeIGateSender{},
+		OurCall:         func() string { return "KV4S-7" },
+		LocalTxRing:     NewLocalTxRing(16, time.Minute),
+		TacticalSet:     NewTacticalSet(),
+		EventHub:        NewEventHub(16),
+		Logger:          slog.New(slog.NewTextHandler(io.Discard, nil)),
+		Clock:           &fakeClock{now: time.Date(2026, 12, 2, 20, 0, 0, 0, time.UTC)},
+		InboundObserver: obs,
+	})
+	if err != nil {
+		t.Fatalf("NewRouter: %v", err)
+	}
+	pkt := &aprs.DecodedAPRSPacket{
+		Source:    "OTA",
+		Direction: aprs.DirectionRF,
+		Type:      aprs.PacketMessage,
+		Message: &aprs.Message{
+			Addressee: "KV4S-7",
+			Text:      "PONG heard on RF hi",
+			MessageID: "123",
+		},
+	}
+	r.classify(context.Background(), pkt)
+	// Duplicate with same msgid must not fire observer twice.
+	r.classify(context.Background(), pkt)
+
+	obs.mu.Lock()
+	defer obs.mu.Unlock()
+	if len(obs.calls) != 1 || obs.calls[0] != "OTA:PONG heard on RF hi" {
+		t.Fatalf("unexpected observer calls: %v", obs.calls)
+	}
+}

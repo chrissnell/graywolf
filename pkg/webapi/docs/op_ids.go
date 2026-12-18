@@ -448,3 +448,22 @@ const (
 	OpUpdateFixedPoint = "updateFixedPoint"
 	OpDeleteFixedPoint = "deleteFixedPoint"
 )
+
+// APRS OTA resource — /api/aprsota/* — APRS On The Air (aprsota.org).
+const (
+	OpGetAprsOtaState              = "getAprsOtaState"
+	OpSendAprsOtaCommand           = "sendAprsOtaCommand"
+	OpSendAprsOtaBeacon            = "sendAprsOtaBeacon"
+	OpMarkAprsOtaRead              = "markAprsOtaRead"
+	OpListAprsOtaQSOs              = "listAprsOtaQSOs"
+	OpExportAprsOtaADIF            = "exportAprsOtaADIF"
+	OpGetAprsOtaConfig             = "getAprsOtaConfig"
+	OpUpdateAprsOtaConfig          = "updateAprsOtaConfig"
+	OpValidateAprsOtaToken         = "validateAprsOtaToken"
+	OpRefreshAprsOtaNow            = "refreshAprsOtaNow"
+	OpListAprsOtaPlans             = "listAprsOtaPlans"
+	OpListAprsOtaRecentOps         = "listAprsOtaRecentOps"
+	OpGetAprsOtaOperator           = "getAprsOtaOperator"
+	OpGetAprsOtaOperatorScoreboard = "getAprsOtaOperatorScoreboard"
+	OpGetAprsOtaOpDetail           = "getAprsOtaOpDetail"
+)
