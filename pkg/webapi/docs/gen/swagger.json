@@ -9063,6 +9063,13 @@
                 "callsigns": {
                     "type": "string"
                 },
+                "channels": {
+                    "description": "Channels holds the channel ID each AGW port transmits on, in the\nsame order as Callsigns (index 0 = port 0). 0 leaves a port\nunassigned. Omit the field to keep the saved mapping.",
+                    "type": "array",
+                    "items": {
+                        "type": "integer"
+                    }
+                },
                 "enabled": {
                     "type": "boolean"
                 },
@@ -9076,6 +9083,13 @@
             "properties": {
                 "callsigns": {
                     "type": "string"
+                },
+                "channels": {
+                    "description": "Channels holds the channel ID each AGW port transmits on, in the\nsame order as Callsigns (index 0 = port 0). 0 leaves a port\nunassigned. Omit the field to keep the saved mapping.",
+                    "type": "array",
+                    "items": {
+                        "type": "integer"
+                    }
                 },
                 "enabled": {
                     "type": "boolean"

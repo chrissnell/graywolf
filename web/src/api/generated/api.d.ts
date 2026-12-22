@@ -2401,11 +2401,23 @@ export interface components {
         };
         "dto.AgwRequest": {
             callsigns?: string;
+            /**
+             * @description Channels holds the channel ID each AGW port transmits on, in the
+             *     same order as Callsigns (index 0 = port 0). 0 leaves a port
+             *     unassigned. Omit the field to keep the saved mapping.
+             */
+            channels?: number[];
             enabled?: boolean;
             listen_addr?: string;
         };
         "dto.AgwResponse": {
             callsigns?: string;
+            /**
+             * @description Channels holds the channel ID each AGW port transmits on, in the
+             *     same order as Callsigns (index 0 = port 0). 0 leaves a port
+             *     unassigned. Omit the field to keep the saved mapping.
+             */
+            channels?: number[];
             enabled?: boolean;
             id?: number;
             listen_addr?: string;

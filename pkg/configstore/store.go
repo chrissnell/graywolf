@@ -367,6 +367,7 @@ const (
 	ReferrerTypeIGateConfigTx      = "igate_config_tx"
 	ReferrerTypeIGateRfFilter      = "igate_rf_filter"
 	ReferrerTypeTxTiming           = "tx_timing"
+	ReferrerTypeAgwPort            = "agw_port"
 )
 
 // Referrers is the collected result of a ChannelReferrers scan. Items
@@ -396,6 +397,7 @@ type Referrers struct {
 //   - IGateConfig.TxChannel (as "igate_config_tx")
 //   - IGateRfFilter.Channel
 //   - TxTiming.Channel
+//   - AgwConfig.PortChannels (as "agw_port", one entry per port)
 //
 // PttConfig.ChannelID has a hard FK with OnDelete:CASCADE, so SQLite
 // removes those rows automatically and this scan deliberately omits them.
@@ -497,6 +499,23 @@ func (s *Store) ChannelReferrers(ctx context.Context, channelID uint32) (Referre
 		out.Items = append(out.Items, Referrer{Type: ReferrerTypeTxTiming, ID: t.ID, Name: ""})
 	}
 
+	// AGW ports. Only explicitly saved assignments count, so the implicit
+	// default never blocks deleting a channel on a station that has not
+	// configured AGW.
+	agwCfg, err := s.GetAgwConfig(ctx)
+	if err != nil {
+		return out, fmt.Errorf("channel referrers: agw config: %w", err)
+	}
+	if agwCfg != nil {
+		for port, ch := range agwCfg.storedPortChannels() {
+			if ch == channelID {
+				out.Items = append(out.Items, Referrer{
+					Type: ReferrerTypeAgwPort, ID: agwCfg.ID, Name: fmt.Sprintf("Port %d", port),
+				})
+			}
+		}
+	}
+
 	return out, nil
 }
 
@@ -527,6 +546,7 @@ func digipeaterRuleLabel(r DigipeaterRule) string {
 //   - IGateConfig.TxChannel == id → set TxChannel=0
 //   - IGateRfFilter.Channel == id → delete row
 //   - TxTiming.Channel == id → delete row
+//   - AgwConfig.PortChannels entry == id → set entry to 0 (unassigned)
 //   - Channel itself → delete (fires ON DELETE CASCADE for PttConfig)
 //
 // All operations run in a single SQLite transaction; either every
@@ -612,6 +632,31 @@ func (s *Store) DeleteChannelCascade(ctx context.Context, channelID uint32) (int
 			return fmt.Errorf("cascade tx timings: %w", res.Error)
 		}
 		affected += int(res.RowsAffected)
+
+		// AGW ports: unassign rather than remove, so the remaining ports
+		// keep their numbers.
+		var agwCfgs []AgwConfig
+		if err := tx.Find(&agwCfgs).Error; err != nil {
+			return fmt.Errorf("cascade agw config: %w", err)
+		}
+		for _, c := range agwCfgs {
+			channels := c.storedPortChannels()
+			changed := false
+			for i, ch := range channels {
+				if ch == channelID {
+					channels[i] = 0
+					changed = true
+				}
+			}
+			if !changed {
+				continue
+			}
+			if err := tx.Model(&AgwConfig{}).Where("id = ?", c.ID).
+				Update("port_channels", FormatPortChannels(channels)).Error; err != nil {
+				return fmt.Errorf("cascade agw port channels: %w", err)
+			}
+			affected++
+		}
 
 		// Finally, the channel itself — triggers ON DELETE CASCADE for
 		// PttConfig rows with this channel_id.

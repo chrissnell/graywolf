@@ -146,6 +146,9 @@ func (s *Server) handleConnect(cs *clientState, h *Header, data []byte) error {
 	}
 
 	channel := s.channelFor(h.Port)
+	if channel == 0 {
+		return s.refuseConnect(cs, h, fmt.Sprintf("AGW port %d has no channel assigned", h.Port))
+	}
 	if s.cfg.AX25Manager == nil {
 		return s.refuseConnect(cs, h, "connected mode is not available on this station")
 	}

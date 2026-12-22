@@ -3,6 +3,7 @@ package configstore
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 
@@ -69,6 +70,14 @@ func seedChannelWithDependents(ctx context.Context, t *testing.T, s *Store) (chI
 		t.Fatalf("seed cross-channel rule: %v", err)
 	}
 
+	// AGW port 0 on the other channel, port 1 on the target.
+	if err := s.UpsertAgwConfig(ctx, &AgwConfig{
+		Callsigns:    "N0CALL,N0CALL-1",
+		PortChannels: FormatPortChannels([]uint32{otherCh.ID, ch.ID}),
+	}); err != nil {
+		t.Fatalf("seed agw config: %v", err)
+	}
+
 	// One KissInterface attached to the target channel. Left in modem
 	// mode so the mutual-exclusivity validator doesn't fire.
 	ki := &KissInterface{
@@ -133,6 +142,7 @@ func TestChannelReferrers_EveryType(t *testing.T) {
 		ReferrerTypeIGateConfigTx:      1,
 		ReferrerTypeIGateRfFilter:      1,
 		ReferrerTypeTxTiming:           1,
+		ReferrerTypeAgwPort:            1,
 	}
 	for token, exp := range want {
 		if byType[token] != exp {
@@ -234,6 +244,15 @@ func TestDeleteChannelCascade_AppliesPolicy(t *testing.T) {
 	}
 	if igc.TxChannel != 0 {
 		t.Errorf("igate TxChannel = %d, want 0", igc.TxChannel)
+	}
+
+	// AGW: the port is unassigned in place, so port 0 keeps its number.
+	agwCfg, err := s.GetAgwConfig(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := agwCfg.EffectivePortChannels(); !slices.Equal(got, []uint32{otherChID, 0}) {
+		t.Errorf("agw port channels = %v, want [%d 0]", got, otherChID)
 	}
 
 	// IGate filters + TxTiming: deleted.

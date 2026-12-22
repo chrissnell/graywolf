@@ -62,7 +62,22 @@ func (s *Server) updateAgw(w http.ResponseWriter, r *http.Request) {
 		badRequest(w, err.Error())
 		return
 	}
+	if err := req.ValidateChannels(r.Context(), s.store); err != nil {
+		badRequest(w, err.Error())
+		return
+	}
 	m := req.ToModel()
+	if req.Channels == nil {
+		// Clients that predate the mapping omit it; don't reset it.
+		existing, err := s.store.GetAgwConfig(r.Context())
+		if err != nil {
+			s.internalError(w, r, "get agw config", err)
+			return
+		}
+		if existing != nil {
+			m.PortChannels = existing.PortChannels
+		}
+	}
 	if err := s.store.UpsertAgwConfig(r.Context(), &m); err != nil {
 		s.internalError(w, r, "upsert agw config", err)
 		return

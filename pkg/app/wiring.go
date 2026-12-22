@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
 	"net"
 	"net/http"
 	httppprof "net/http/pprof"
@@ -1221,10 +1222,17 @@ func (a *App) buildAgwServer(agwCfg *configstore.AgwConfig) *agw.Server {
 	for i := range calls {
 		calls[i] = strings.TrimSpace(calls[i])
 	}
+	portToChannel := make(map[uint8]uint32)
+	for port, ch := range agwCfg.EffectivePortChannels() {
+		if port > math.MaxUint8 {
+			break
+		}
+		portToChannel[uint8(port)] = ch
+	}
 	return agw.NewServer(agw.ServerConfig{
 		ListenAddr:    agwCfg.ListenAddr,
 		PortCallsigns: calls,
-		PortToChannel: map[uint8]uint32{0: 1},
+		PortToChannel: portToChannel,
 		Sink:          a.gov,
 		AX25Manager:   a.ax25Mgr,
 		Logger:        a.logger,

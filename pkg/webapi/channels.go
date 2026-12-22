@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"slices"
 
 	"github.com/chrissnell/graywolf/pkg/callsign"
 	"github.com/chrissnell/graywolf/pkg/configstore"
@@ -609,7 +610,7 @@ func (s *Server) getChannelReferrers(w http.ResponseWriter, r *http.Request) {
 // deleteChannel removes the channel with the given id. The default
 // behavior refuses to delete a channel that is referenced by any row in
 // beacons / digipeater_rules / kiss_interfaces / i_gate_configs /
-// i_gate_rf_filters / tx_timings — the handler walks ChannelReferrers
+// i_gate_rf_filters / tx_timings / agw_configs — the handler walks ChannelReferrers
 // and returns 409 Conflict with the impact list (D12) so the UI can
 // surface it to the operator.
 //
@@ -617,7 +618,8 @@ func (s *Server) getChannelReferrers(w http.ResponseWriter, r *http.Request) {
 // configstore.DeleteChannelCascade): beacons / digi rules / filters /
 // timings are deleted; kiss interfaces have their Channel nulled +
 // NeedsReconfig set (the operator is expected to reassign + save); the
-// iGate singleton has RfChannel / TxChannel nulled. A single
+// iGate singleton has RfChannel / TxChannel nulled; AGW ports become
+// unassigned (and the AGW server restarts to pick that up). A single
 // notifyBridgeReload fires post-commit so in-memory state reconverges
 // once, not N times.
 //
@@ -676,9 +678,21 @@ func (s *Server) deleteChannel(w http.ResponseWriter, r *http.Request) {
 
 	// Cascade path: single transactional sweep across every referring
 	// table per D12, followed by one bridge+dispatcher reload notify.
+	refs, err := s.store.ChannelReferrers(ctx, id)
+	if err != nil {
+		s.internalError(w, r, "channel referrers", err)
+		return
+	}
 	if _, err := s.store.DeleteChannelCascade(ctx, id); err != nil {
 		s.internalError(w, r, "cascade delete channel", err)
 		return
+	}
+	// The AGW server holds its port mapping in memory. Restarting it drops
+	// connected clients, so only do that when a port used this channel.
+	if slices.ContainsFunc(refs.Items, func(ref configstore.Referrer) bool {
+		return ref.Type == configstore.ReferrerTypeAgwPort
+	}) {
+		s.signalAgwReload()
 	}
 	s.notifyBridgeReload(ctx)
 	w.WriteHeader(http.StatusNoContent)
