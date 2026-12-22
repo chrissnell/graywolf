@@ -14,6 +14,7 @@ export const REFERRER_TYPE = Object.freeze({
   IGATE_TX: 'igate_config_tx',
   IGATE_FILTER: 'igate_rf_filter',
   TX_TIMING: 'tx_timing',
+  AGW_PORT: 'agw_port',
 });
 
 // Human-readable singular / plural labels per referrer type. Separated
@@ -27,6 +28,7 @@ const LABELS = {
   [REFERRER_TYPE.IGATE_TX]: { singular: 'iGate TX channel', plural: 'iGate TX channel' },
   [REFERRER_TYPE.IGATE_FILTER]: { singular: 'iGate RF filter', plural: 'iGate RF filters' },
   [REFERRER_TYPE.TX_TIMING]: { singular: 'TX timing record', plural: 'TX timing records' },
+  [REFERRER_TYPE.AGW_PORT]: { singular: 'AGW port', plural: 'AGW ports' },
 };
 
 // Post-cascade action hint per referrer type. Surfaces in the
@@ -41,6 +43,7 @@ const ACTIONS = {
   [REFERRER_TYPE.IGATE_TX]: 'assignment will be cleared',
   [REFERRER_TYPE.IGATE_FILTER]: 'will be deleted',
   [REFERRER_TYPE.TX_TIMING]: 'will be deleted',
+  [REFERRER_TYPE.AGW_PORT]: 'assignment will be cleared',
 };
 
 // Stable ordering for display so the dialog reads the same on every
@@ -55,6 +58,7 @@ const ORDER = [
   REFERRER_TYPE.TX_TIMING,
   REFERRER_TYPE.IGATE_RF,
   REFERRER_TYPE.IGATE_TX,
+  REFERRER_TYPE.AGW_PORT,
 ];
 
 // groupReferrers takes the flat API list and returns an array of

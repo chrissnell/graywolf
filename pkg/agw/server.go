@@ -26,7 +26,8 @@ type ServerConfig struct {
 	// order (index 0 = port 0). Used in the 'G' response.
 	PortCallsigns []string
 	// PortToChannel maps an AGW port number to a graywolf channel. If a
-	// port isn't listed it defaults to PortToChannel[0] or channel 1.
+	// port isn't listed it defaults to PortToChannel[0] or channel 1. A
+	// port mapped to channel 0 is unassigned and never transmits.
 	PortToChannel map[uint8]uint32
 	// Sink receives parsed AX.25 frames for transmission. Typically
 	// *txgovernor.Governor in production.
@@ -337,7 +338,10 @@ func (s *Server) dispatch(ctx context.Context, cs *clientState, h *Header, data 
 		cs.callsigns[normalizeCallsign(h.CallFrom)] = struct{}{}
 		cs.mu.Unlock()
 		// Ack: 1 byte, 0x01 = success.
+		// Echo the port: clients that demultiplex by port (Pat) discard a
+		// reply for any other port and time out waiting for this one.
 		return s.writeFrame(cs, &Header{
+			Port:     h.Port,
 			DataKind: KindRegisterCallsign,
 			CallFrom: h.CallFrom,
 		}, []byte{0x01})
@@ -426,7 +430,12 @@ func (s *Server) dispatch(ctx context.Context, cs *clientState, h *Header, data 
 			return nil
 		}
 		if s.cfg.Sink != nil {
-			return s.cfg.Sink.Submit(ctx, s.channelFor(h.Port), ax, txgovernor.SubmitSource{
+			channel := s.channelFor(h.Port)
+			if channel == 0 {
+				s.logUnassignedPort(h.Port)
+				return nil
+			}
+			return s.cfg.Sink.Submit(ctx, channel, ax, txgovernor.SubmitSource{
 				Kind:     "agw",
 				Detail:   cs.conn.RemoteAddr().String(),
 				Priority: ax25.PriorityClient,
@@ -499,7 +508,12 @@ func (s *Server) submitUnproto(ctx context.Context, cs *clientState, h *Header, 
 	if s.cfg.Sink == nil {
 		return nil
 	}
-	return s.cfg.Sink.Submit(ctx, s.channelFor(h.Port), f, txgovernor.SubmitSource{
+	channel := s.channelFor(h.Port)
+	if channel == 0 {
+		s.logUnassignedPort(h.Port)
+		return nil
+	}
+	return s.cfg.Sink.Submit(ctx, channel, f, txgovernor.SubmitSource{
 		Kind:     "agw",
 		Detail:   cs.conn.RemoteAddr().String(),
 		Priority: ax25.PriorityClient,
@@ -558,11 +572,20 @@ func (s *Server) writeFrame(cs *clientState, h *Header, data []byte) error {
 	return WriteFrame(cs.conn, h, data)
 }
 
+// channelFor returns the graywolf channel an AGWPE port transmits on, or 0
+// when the port is unassigned.
 func (s *Server) channelFor(port uint8) uint32 {
 	if ch, ok := s.cfg.PortToChannel[port]; ok {
 		return ch
 	}
+	if ch, ok := s.cfg.PortToChannel[0]; ok {
+		return ch
+	}
 	return 1
+}
+
+func (s *Server) logUnassignedPort(port uint8) {
+	s.logger.Warn("agw frame dropped: no channel assigned to port", "port", port)
 }
 
 func (s *Server) addClient(c *clientState) {

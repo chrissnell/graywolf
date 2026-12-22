@@ -67,19 +67,30 @@ func (b *logBuffer) String() string {
 // no-connected-mode-available path.
 func newConnTestRig(t *testing.T, mode string) *connTestRig {
 	t.Helper()
+	return newConnTestRigPorts(t, mode, map[uint8]uint32{0: 1})
+}
+
+// newConnTestRigPorts is newConnTestRig with an explicit port mapping;
+// mode applies to every mapped channel.
+func newConnTestRigPorts(t *testing.T, mode string, ports map[uint8]uint32) *connTestRig {
+	t.Helper()
 	sink := newFakeSink()
 	logs := &logBuffer{}
 	cfg := ServerConfig{
 		PortCallsigns: []string{"N0CALL"},
-		PortToChannel: map[uint8]uint32{0: 1},
+		PortToChannel: ports,
 		Sink:          sink,
 		Logger:        slog.New(slog.NewTextHandler(logs, nil)),
 	}
 	rig := &connTestRig{sink: sink, logs: logs}
 	if mode != "" {
+		modes := make(map[uint32]string)
+		for _, ch := range ports {
+			modes[ch] = mode
+		}
 		rig.mgr = ax25conn.NewManager(ax25conn.ManagerConfig{
 			TxSink:       sink,
-			ChannelModes: &fakeChannelModes{modes: map[uint32]string{1: mode}},
+			ChannelModes: &fakeChannelModes{modes: modes},
 			Logger:       cfg.Logger,
 		})
 		t.Cleanup(rig.mgr.Close)

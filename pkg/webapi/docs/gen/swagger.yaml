@@ -669,6 +669,14 @@ definitions:
     properties:
       callsigns:
         type: string
+      channels:
+        description: |-
+          Channels holds the channel ID each AGW port transmits on, in the
+          same order as Callsigns (index 0 = port 0). 0 leaves a port
+          unassigned. Omit the field to keep the saved mapping.
+        items:
+          type: integer
+        type: array
       enabled:
         type: boolean
       listen_addr:
@@ -678,6 +686,14 @@ definitions:
     properties:
       callsigns:
         type: string
+      channels:
+        description: |-
+          Channels holds the channel ID each AGW port transmits on, in the
+          same order as Callsigns (index 0 = port 0). 0 leaves a port
+          unassigned. Omit the field to keep the saved mapping.
+        items:
+          type: integer
+        type: array
       enabled:
         type: boolean
       id:

@@ -76,8 +76,8 @@
     </p>
 
     <div class="screenshot">
-      <img src="img/agwpe.png" alt="AGW Interface page showing listen address and callsign configuration" />
-      <div class="caption">AGWPE interface configuration with listen address and per-port callsigns</div>
+      <img src="img/agwpe.png" alt="AGW Interface page showing listen address and the callsign and channel for each port" />
+      <div class="caption">AGWPE interface configuration with listen address and per-port callsigns and channels</div>
     </div>
 
     <h2>Settings</h2>
@@ -104,6 +104,12 @@
               <td>&mdash;</td>
               <td>Comma-separated callsigns, one per AGW port (max 4)</td>
             </tr>
+            <tr>
+              <td><code>channels</code></td>
+              <td><code>1</code> for every port</td>
+              <td>Channel ID each AGW port transmits on, in the same order as
+                <code>callsigns</code>. <code>0</code> leaves a port unassigned.</td>
+            </tr>
           </tbody>
         </table>
       </div>
@@ -113,14 +119,23 @@
 
     <p>
       AGWPE supports up to four radio ports (numbered 0&ndash;3). Each port
-      is mapped to a callsign specified in the <code>callsigns</code> field.
-      The order determines the port number:
+      has a callsign and a radio channel, both chosen on the AGW page. In the
+      REST API they are two lists whose order determines the port number:
     </p>
 
 <pre><code>callsigns: "N0CALL,N0CALL-5,N0CALL-10"
-# Port 0 → N0CALL
-# Port 1 → N0CALL-5
-# Port 2 → N0CALL-10</code></pre>
+channels:  [2, 1, 3]
+# Port 0 → N0CALL,    channel 2
+# Port 1 → N0CALL-5,  channel 1
+# Port 2 → N0CALL-10, channel 3</code></pre>
+
+    <p>
+      Set the radio port in your client to the matching port number. In Pat
+      that is <code>radio_port</code> in the <code>agwpe</code> section of its
+      config, so <code>"radio_port": 0</code> uses the channel assigned to
+      port 0. An unassigned port refuses connections and transmits nothing. A
+      port number you have not configured uses port 0's channel.
+    </p>
 
     <h2>Supported Frame Types</h2>
 

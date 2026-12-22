@@ -1,6 +1,7 @@
 package configstore
 
 import (
+	"strconv"
 	"strings"
 	"time"
 
@@ -281,12 +282,68 @@ func U32Ptr(v uint32) *uint32 { return &v }
 
 // AgwConfig is a singleton (id=1) row describing the AGWPE listener.
 type AgwConfig struct {
-	ID         uint32    `gorm:"primaryKey;autoIncrement" json:"id"`
-	ListenAddr string    `gorm:"not null;default:'0.0.0.0:8000'" json:"listen_addr"`
-	Callsigns  string    `gorm:"not null;default:'N0CALL'" json:"callsigns"` // CSV; one per AGW port
-	Enabled    bool      `gorm:"not null;default:false" json:"enabled"`
-	CreatedAt  time.Time `json:"-"`
-	UpdatedAt  time.Time `json:"-"`
+	ID         uint32 `gorm:"primaryKey;autoIncrement" json:"id"`
+	ListenAddr string `gorm:"not null;default:'0.0.0.0:8000'" json:"listen_addr"`
+	Callsigns  string `gorm:"not null;default:'N0CALL'" json:"callsigns"` // CSV; one per AGW port
+	// PortChannels is a CSV of channel IDs parallel to Callsigns: entry N
+	// is the channel AGW port N transmits on (soft FK, 0 = unassigned).
+	// Empty on rows saved before the mapping was configurable. Read it
+	// through EffectivePortChannels, which fills in the defaults.
+	PortChannels string    `gorm:"not null;default:''" json:"port_channels"`
+	Enabled      bool      `gorm:"not null;default:false" json:"enabled"`
+	CreatedAt    time.Time `json:"-"`
+	UpdatedAt    time.Time `json:"-"`
+}
+
+// DefaultAgwChannel is the channel AGW ports use when no mapping has ever
+// been saved. It was hardcoded before the mapping became configurable.
+const DefaultAgwChannel uint32 = 1
+
+// FormatPortChannels renders channel IDs in the PortChannels column format.
+func FormatPortChannels(channels []uint32) string {
+	parts := make([]string, len(channels))
+	for i, ch := range channels {
+		parts[i] = strconv.FormatUint(uint64(ch), 10)
+	}
+	return strings.Join(parts, ",")
+}
+
+// storedPortChannels parses PortChannels as saved, without defaults. An
+// unparseable entry reads as 0 (unassigned) so it can never select an
+// unintended transmitter.
+func (c AgwConfig) storedPortChannels() []uint32 {
+	if strings.TrimSpace(c.PortChannels) == "" {
+		return nil
+	}
+	parts := strings.Split(c.PortChannels, ",")
+	out := make([]uint32, len(parts))
+	for i, p := range parts {
+		if n, err := strconv.ParseUint(strings.TrimSpace(p), 10, 32); err == nil {
+			out[i] = uint32(n)
+		}
+	}
+	return out
+}
+
+// EffectivePortChannels returns one channel ID per configured callsign,
+// indexed by AGW port. Ports without a saved entry use port 0's channel,
+// or DefaultAgwChannel when no mapping has been saved at all. A 0 means
+// the port is unassigned and must not transmit.
+func (c AgwConfig) EffectivePortChannels() []uint32 {
+	stored := c.storedPortChannels()
+	fallback := DefaultAgwChannel
+	if len(stored) > 0 {
+		fallback = stored[0]
+	}
+	out := make([]uint32, len(strings.Split(c.Callsigns, ",")))
+	for i := range out {
+		if i < len(stored) {
+			out[i] = stored[i]
+		} else {
+			out[i] = fallback
+		}
+	}
+	return out
 }
 
 // TxTiming holds per-channel CSMA parameters. Mirrors
