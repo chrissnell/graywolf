@@ -2118,3 +2118,14 @@ Source: [`../../web/src/components/messages/MessageThread.svelte`](../../web/src
 [`../../web/src/lib/messagesStore.svelte.js`](../../web/src/lib/messagesStore.svelte.js)
 (`adjustUnread`),
 [`../../web/src/lib/unread-batch-core.js`](../../web/src/lib/unread-batch-core.js).
+
+### 71. Every beacon type the scheduler can build MUST also be accepted by `BeaconRequest.Validate()`
+
+*Why:* `Validate()` returns an error for any other type and the handlers answer
+400, so a new type added only in `pkg/beacon` could not be saved. The one
+exception is an empty type, which `Validate()` lets through: on create it takes
+the column default (`position`).
+
+Source: [`../../pkg/beacon/types.go`](../../pkg/beacon/types.go) (`Type`),
+[`../../pkg/webapi/dto/beacon.go`](../../pkg/webapi/dto/beacon.go)
+(`BeaconRequest.Validate`).
