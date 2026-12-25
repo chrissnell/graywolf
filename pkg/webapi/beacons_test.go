@@ -149,6 +149,39 @@ func TestBeaconUpdate_UnknownTypeReturns400(t *testing.T) {
 	}
 }
 
+// PUT without a type must be refused. It used to be stored with an empty
+// type, which the scheduler has no builder for either.
+func TestBeaconUpdate_MissingTypeReturns400(t *testing.T) {
+	srv, _ := newTestServer(t)
+	mux := http.NewServeMux()
+	srv.RegisterRoutes(mux)
+
+	b := &configstore.Beacon{Type: "custom", Channel: 1, CustomInfo: ">test", EverySeconds: 1800}
+	if err := srv.store.CreateBeacon(context.Background(), b); err != nil {
+		t.Fatal(err)
+	}
+
+	body := `{"channel":1,"custom_info":">new","interval":1800,"enabled":true}`
+	url := "/api/beacons/" + strconv.FormatUint(uint64(b.ID), 10)
+	req := httptest.NewRequest(http.MethodPut, url, strings.NewReader(body))
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400, got %d: %s", rec.Code, rec.Body.String())
+	}
+	if !strings.Contains(rec.Body.String(), "type is required") {
+		t.Errorf("expected missing type error, got %s", rec.Body.String())
+	}
+	after, err := srv.store.GetBeacon(context.Background(), b.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if after.Type != "custom" || after.CustomInfo != ">test" {
+		t.Errorf("stored beacon changed: %+v", after)
+	}
+}
+
 func TestBeaconCreate_UnknownFieldReturns400(t *testing.T) {
 	srv, _ := newTestServer(t)
 	mux := http.NewServeMux()

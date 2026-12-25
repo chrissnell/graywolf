@@ -78,7 +78,8 @@ func (r BeaconRequest) Validate() error {
 	switch r.Type {
 	case "", "position", "object", "tracker", "custom", "igate":
 		// Must match the types beacon.Scheduler can build. "" is left
-		// alone: on create it takes the column default (position).
+		// alone: on create it takes the column default (position), and
+		// updateBeacon rejects it.
 	default:
 		return fmt.Errorf("type must be one of position, object, tracker, custom, igate (got %q)", r.Type)
 	}

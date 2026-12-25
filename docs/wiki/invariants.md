@@ -2124,8 +2124,9 @@ Source: [`../../web/src/components/messages/MessageThread.svelte`](../../web/src
 *Why:* `Validate()` returns an error for any other type and the handlers answer
 400, so a new type added only in `pkg/beacon` could not be saved. The one
 exception is an empty type, which `Validate()` lets through: on create it takes
-the column default (`position`).
+the column default (`position`), and on update the handler rejects it.
 
 Source: [`../../pkg/beacon/types.go`](../../pkg/beacon/types.go) (`Type`),
 [`../../pkg/webapi/dto/beacon.go`](../../pkg/webapi/dto/beacon.go)
-(`BeaconRequest.Validate`).
+(`BeaconRequest.Validate`),
+[`../../pkg/webapi/beacons.go`](../../pkg/webapi/beacons.go) (`updateBeacon`).

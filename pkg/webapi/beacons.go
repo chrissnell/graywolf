@@ -119,6 +119,11 @@ func (s *Server) updateBeacon(w http.ResponseWriter, r *http.Request) {
 	}
 	handleUpdate[dto.BeaconRequest](s, w, r, "update beacon", id,
 		func(ctx context.Context, id uint32, req dto.BeaconRequest) (configstore.Beacon, error) {
+			// The column default only applies on create; here an
+			// empty type would be stored as it is.
+			if req.Type == "" {
+				return configstore.Beacon{}, validationError(errors.New("type is required"))
+			}
 			if err := dto.ValidateChannelRef(ctx, s.store, "channel", req.Channel); err != nil {
 				return configstore.Beacon{}, validationError(err)
 			}
