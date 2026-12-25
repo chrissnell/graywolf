@@ -99,6 +99,21 @@ func TestBeaconRequest_Validate_BadSendPath(t *testing.T) {
 	}
 }
 
+func TestBeaconRequest_Validate_Type(t *testing.T) {
+	for _, typ := range []string{"", "position", "object", "tracker", "custom", "igate"} {
+		r := BeaconRequest{Type: typ, Latitude: 1, Longitude: 1, CustomInfo: ">test"}
+		if err := r.Validate(); err != nil {
+			t.Errorf("type %q should validate, got %v", typ, err)
+		}
+	}
+	for _, typ := range []string{"status", "Position"} {
+		r := BeaconRequest{Type: typ, Latitude: 1, Longitude: 1, CustomInfo: ">test"}
+		if err := r.Validate(); err == nil {
+			t.Errorf("type %q should be rejected", typ)
+		}
+	}
+}
+
 func TestBeaconRequest_Validate_ISOnlyOK(t *testing.T) {
 	r := BeaconRequest{Type: "custom", SendPath: "is_only"}
 	if err := r.Validate(); err != nil {

@@ -75,6 +75,14 @@ type BeaconRequest struct {
 // constraints: ambiguity must be 0..4; only uncompressed and mic_e
 // carry ambiguity bytes, so compressed must keep ambiguity at zero.
 func (r BeaconRequest) Validate() error {
+	switch r.Type {
+	case "", "position", "object", "tracker", "custom", "igate":
+		// Must match the types beacon.Scheduler can build. "" is left
+		// alone: on create it takes the column default (position), and
+		// updateBeacon rejects it.
+	default:
+		return fmt.Errorf("type must be one of position, object, tracker, custom, igate (got %q)", r.Type)
+	}
 	switch r.SendPath {
 	case "", "rf", "both", "is_only":
 		// "" normalizes to rf in normalizedSendPath

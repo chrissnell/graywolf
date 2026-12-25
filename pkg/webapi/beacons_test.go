@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"strconv"
 	"strings"
 	"testing"
@@ -81,16 +82,103 @@ func TestBeaconCreate_MissingCallsignInheritsStation(t *testing.T) {
 	mux := http.NewServeMux()
 	srv.RegisterRoutes(mux)
 
-	// No callsign field; use position to hit the coord-required path so
-	// the request has enough non-trivial shape to be rejected for the
-	// right reason (missing coords) if it were rejected at all.
-	body := `{"type":"status","path":"WIDE1-1","symbol":">","interval":1800}`
+	// No callsign field; everything else is valid, so only the missing
+	// callsign could get the request rejected.
+	body := `{"type":"custom","custom_info":">test","path":"WIDE1-1","symbol":">","interval":1800}`
 	req := httptest.NewRequest(http.MethodPost, "/api/beacons", strings.NewReader(body))
 	rec := httptest.NewRecorder()
 	mux.ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusCreated {
 		t.Fatalf("expected 201, got %d: %s", rec.Code, rec.Body.String())
+	}
+}
+
+// A type the scheduler has no builder for must be refused at save time.
+// It used to be stored and then dropped at every fire with
+// `unknown beacon type "status"` in the log.
+func TestBeaconCreate_UnknownTypeReturns400(t *testing.T) {
+	srv, _ := newTestServer(t)
+	mux := http.NewServeMux()
+	srv.RegisterRoutes(mux)
+
+	body := `{"type":"status","comment":"hello","interval":1800,"enabled":true}`
+	req := httptest.NewRequest(http.MethodPost, "/api/beacons", strings.NewReader(body))
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400, got %d: %s", rec.Code, rec.Body.String())
+	}
+	if !strings.Contains(rec.Body.String(), "type must be one of") {
+		t.Errorf("expected beacon type error, got %s", rec.Body.String())
+	}
+}
+
+// PUT must refuse such a type too, and leave the stored beacon as it was.
+func TestBeaconUpdate_UnknownTypeReturns400(t *testing.T) {
+	srv, _ := newTestServer(t)
+	mux := http.NewServeMux()
+	srv.RegisterRoutes(mux)
+
+	b := &configstore.Beacon{Type: "custom", Channel: 1, CustomInfo: ">test", EverySeconds: 1800}
+	if err := srv.store.CreateBeacon(context.Background(), b); err != nil {
+		t.Fatal(err)
+	}
+
+	before, err := srv.store.GetBeacon(context.Background(), b.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	body := `{"type":"status","channel":1,"comment":"hello","interval":1800,"enabled":true}`
+	url := "/api/beacons/" + strconv.FormatUint(uint64(b.ID), 10)
+	req := httptest.NewRequest(http.MethodPut, url, strings.NewReader(body))
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400, got %d: %s", rec.Code, rec.Body.String())
+	}
+	after, err := srv.store.GetBeacon(context.Background(), b.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(before, after) {
+		t.Errorf("stored beacon changed:\nbefore %+v\nafter  %+v", before, after)
+	}
+}
+
+// PUT without a type must be refused. It used to be stored with an empty
+// type, which the scheduler has no builder for either.
+func TestBeaconUpdate_MissingTypeReturns400(t *testing.T) {
+	srv, _ := newTestServer(t)
+	mux := http.NewServeMux()
+	srv.RegisterRoutes(mux)
+
+	b := &configstore.Beacon{Type: "custom", Channel: 1, CustomInfo: ">test", EverySeconds: 1800}
+	if err := srv.store.CreateBeacon(context.Background(), b); err != nil {
+		t.Fatal(err)
+	}
+
+	body := `{"channel":1,"custom_info":">new","interval":1800,"enabled":true}`
+	url := "/api/beacons/" + strconv.FormatUint(uint64(b.ID), 10)
+	req := httptest.NewRequest(http.MethodPut, url, strings.NewReader(body))
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400, got %d: %s", rec.Code, rec.Body.String())
+	}
+	if !strings.Contains(rec.Body.String(), "type is required") {
+		t.Errorf("expected missing type error, got %s", rec.Body.String())
+	}
+	after, err := srv.store.GetBeacon(context.Background(), b.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if after.Type != "custom" || after.CustomInfo != ">test" {
+		t.Errorf("stored beacon changed: %+v", after)
 	}
 }
 
