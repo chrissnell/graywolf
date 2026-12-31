@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"math"
 	"testing"
+	"time"
 )
 
 func approxEq(a, b, eps float64) bool { return math.Abs(a-b) <= eps }
@@ -103,6 +104,62 @@ func TestReadNMEAStream_PartialAcrossReads(t *testing.T) {
 	}
 	if !approxEq(fix.Latitude, 48.1173, 1e-4) {
 		t.Errorf("lat = %v", fix.Latitude)
+	}
+}
+
+func TestReadNMEAStream_GGADate(t *testing.T) {
+	const (
+		rmc = "$GNRMC,235959.50,A,4807.038,N,01131.000,E,,,311223,,\n"
+		gga = "$GPGGA,000001.25,4807.038,N,01131.000,E,1,08,0.9,545.4,M,46.9,M,,\n"
+	)
+	for _, tc := range []struct {
+		name, input, want string
+	}{
+		{"same day", rmc + "$GPGGA,235959.75,4807.038,N,01131.000,E,1,08,0.9,545.4,M\n", "2023-12-31T23:59:59.75Z"},
+		{"new year", rmc + gga, "2024-01-01T00:00:01.25Z"},
+		{"leap day", "$GPRMC,235959,A,4807.038,N,01131.000,E,,,280224,,\n" + gga, "2024-02-29T00:00:01.25Z"},
+		{"late previous fix", "$GPRMC,000000,A,4807.038,N,01131.000,E,,,010324,,\n" +
+			"$GNGGA,235959,4807.038,N,01131.000,E,1,08,0.9,545.4,M\n", "2024-02-29T23:59:59Z"},
+		{"void RMC", rmc + "$GPRMC,000000,V,4807.038,N,01131.000,E,,,090224,,\n" + gga, "2024-01-01T00:00:01.25Z"},
+		{"invalid date", rmc + "$GPRMC,000000,A,4807.038,N,01131.000,E,,,310224,,\n" + gga, "2024-01-01T00:00:01.25Z"},
+		{"invalid time", rmc + "$GPRMC,251500,A,4807.038,N,01131.000,E,,,010624,,\n" + gga, "2024-01-01T00:00:01.25Z"},
+		{"leap second", "$GPRMC,235959,A,4807.038,N,01131.000,E,,,311216,,\n" +
+			"$GPGGA,235960.5,4807.038,N,01131.000,E,1,08,0.9,545.4,M\n", "2017-01-01T00:00:00.5Z"},
+		{"new RMC", rmc + "$GPRMC,000000,A,4807.038,N,01131.000,E,,,130324,,\n" + gga, "2024-03-13T00:00:01.25Z"},
+		{"continuous GGA", rmc + gga +
+			"$GPGGA,100000,4807.038,N,01131.000,E,1,08,0.9,545.4,M\n" +
+			"$GPGGA,200000,4807.038,N,01131.000,E,1,08,0.9,545.4,M\n" + gga, "2024-01-02T00:00:01.25Z"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			cache := NewMemCache()
+			if err := ReadNMEAStream(context.Background(), bytes.NewBufferString(tc.input), cache, nil, NMEAOptions{}); err != nil {
+				t.Fatal(err)
+			}
+			fix, ok := cache.Get()
+			if !ok || !fix.HasAlt || fix.Timestamp.Format(time.RFC3339Nano) != tc.want {
+				t.Errorf("got GGA=%v, timestamp %v, want %s", ok && fix.HasAlt, fix.Timestamp, tc.want)
+			}
+		})
+	}
+}
+
+func TestReadNMEAStream_GGAFallbackAfterReconnect(t *testing.T) {
+	cache := NewMemCache()
+	read := func(line string) {
+		t.Helper()
+		if err := ReadNMEAStream(context.Background(), bytes.NewBufferString(line), cache, nil, NMEAOptions{}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	read("$GPRMC,235959,A,4807.038,N,01131.000,E,,,311223,,\n")
+	before := time.Now().UTC()
+	read("$GPGGA,123456,4807.038,N,01131.000,E,1,08,0.9,545.4,M\n")
+	after := time.Now().UTC()
+	fix, ok := cache.Get()
+	date := fix.Timestamp.Format(time.DateOnly)
+	if !ok || fix.Timestamp.Format(time.TimeOnly) != "12:34:56" ||
+		(date != before.Format(time.DateOnly) && date != after.Format(time.DateOnly)) {
+		t.Errorf("expected GGA at 12:34:56 on the host UTC date, got %v", fix.Timestamp)
 	}
 }
 
