@@ -61,15 +61,33 @@ func validateAndSplit(line string) (tag string, fields []string, err error) {
 // whether the sentence contained an active fix (some RMC sentences are
 // status='V' for "void").
 func ParseNMEA(line string) (Fix, bool, error) {
+	var p nmeaParser
+	return p.parse(line)
+}
+
+// A date from one receiver must not carry over to another stream or reconnect.
+type nmeaParser struct {
+	lastUTC time.Time // zero until an active RMC supplies a date
+}
+
+func (p *nmeaParser) parse(line string) (Fix, bool, error) {
 	tag, fields, err := validateAndSplit(line)
 	if err != nil {
 		return Fix{}, false, err
 	}
 	switch tag[2:] {
 	case "RMC":
-		return parseRMC(fields)
+		fix, active, err := parseRMC(fields)
+		if active && !fix.Timestamp.IsZero() {
+			p.lastUTC = fix.Timestamp
+		}
+		return fix, active, err
 	case "GGA":
-		return parseGGA(fields)
+		fix, active, err := parseGGA(fields, p.lastUTC)
+		if active && !p.lastUTC.IsZero() && !fix.Timestamp.IsZero() {
+			p.lastUTC = fix.Timestamp
+		}
+		return fix, active, err
 	case "VTG":
 		return parseVTG(fields)
 	case "GSA":
@@ -122,7 +140,7 @@ func parseRMC(f []string) (Fix, bool, error) {
 
 // $xxGGA,hhmmss.ss,llll.ll,a,yyyyy.yy,a,q,nn,hh,altM,M,...
 //   1=time 2,3=lat 4,5=lon 6=qual 7=sats 8=hdop 9=alt 10=alt units
-func parseGGA(f []string) (Fix, bool, error) {
+func parseGGA(f []string, ref time.Time) (Fix, bool, error) {
 	if len(f) < 11 {
 		return Fix{}, false, fmt.Errorf("gps: GGA too short (%d fields)", len(f))
 	}
@@ -146,7 +164,7 @@ func parseGGA(f []string) (Fix, bool, error) {
 		}
 	}
 	if f[1] != "" {
-		if ts, err := parseNMEATimeOnly(f[1]); err == nil {
+		if ts, err := parseNMEATimeOnly(f[1], ref); err == nil {
 			fix.Timestamp = ts
 		}
 	}
@@ -326,36 +344,47 @@ func parseLon(val, hemi string) (float64, error) {
 }
 
 func parseNMEADateTime(date, tod string) (time.Time, error) {
-	if len(date) != 6 || len(tod) < 6 {
-		return time.Time{}, fmt.Errorf("gps: bad date/time %q %q", date, tod)
+	if len(date) != 6 {
+		return time.Time{}, fmt.Errorf("gps: bad date %q", date)
 	}
-	dd, _ := strconv.Atoi(date[0:2])
-	mm, _ := strconv.Atoi(date[2:4])
-	yy, _ := strconv.Atoi(date[4:6])
-	year := 2000 + yy
-	hh, _ := strconv.Atoi(tod[0:2])
-	mi, _ := strconv.Atoi(tod[2:4])
-	ss, err := strconv.ParseFloat(tod[4:], 64)
+	// Keep the existing 20yy convention. Don't let time.Date normalize a
+	// malformed RMC date (e.g. 31 February) into a reference for later fixes.
+	day, err := time.Parse("02012006", date[:4]+"20"+date[4:])
 	if err != nil {
 		return time.Time{}, err
 	}
-	nsec := int((ss - float64(int(ss))) * 1e9)
-	return time.Date(year, time.Month(mm), dd, hh, mi, int(ss), nsec, time.UTC), nil
+	return nmeaTimeOn(day, tod)
 }
 
-func parseNMEATimeOnly(tod string) (time.Time, error) {
-	if len(tod) < 6 {
-		return time.Time{}, fmt.Errorf("gps: bad time %q", tod)
+func nmeaTimeOn(day time.Time, tod string) (time.Time, error) {
+	// As with time.Date, represent 23:59:60 as the start of the next day.
+	if strings.HasPrefix(tod, "235960") {
+		day = day.Add(24 * time.Hour)
+		tod = "000000" + tod[6:]
 	}
-	now := time.Now().UTC()
-	hh, _ := strconv.Atoi(tod[0:2])
-	mi, _ := strconv.Atoi(tod[2:4])
-	ss, err := strconv.ParseFloat(tod[4:], 64)
+	clock, err := time.Parse("150405", tod)
 	if err != nil {
 		return time.Time{}, err
 	}
-	nsec := int((ss - float64(int(ss))) * 1e9)
-	return time.Date(now.Year(), now.Month(), now.Day(), hh, mi, int(ss), nsec, time.UTC), nil
+	return time.Date(day.Year(), day.Month(), day.Day(), clock.Hour(), clock.Minute(), clock.Second(), clock.Nanosecond(), time.UTC), nil
+}
+
+func parseNMEATimeOnly(tod string, ref time.Time) (time.Time, error) {
+	if ref.IsZero() {
+		return nmeaTimeOn(time.Now().UTC(), tod)
+	}
+	t, err := nmeaTimeOn(ref, tod)
+	if err != nil {
+		return time.Time{}, err
+	}
+	// GGA has no date. Take the nearest day so both midnight rollover and
+	// a delayed pre-midnight sentence following an RMC are handled.
+	if t.Sub(ref) < -12*time.Hour {
+		t = t.Add(24 * time.Hour)
+	} else if t.Sub(ref) > 12*time.Hour {
+		t = t.Add(-24 * time.Hour)
+	}
+	return t, nil
 }
 
 // NMEAOptions configures ReadNMEAStream. OnParseError is optional and,
@@ -378,6 +407,7 @@ func ReadNMEAStream(ctx context.Context, r io.Reader, cache PositionCache, logge
 		logger = slog.Default()
 	}
 	logger = logger.With("component", "gps/nmea")
+	var parser nmeaParser
 	scanner := bufio.NewScanner(r)
 	// NMEA sentences are at most 82 bytes, but some receivers emit longer
 	// proprietary ones; allow up to 4 KiB per line.
@@ -452,7 +482,7 @@ func ReadNMEAStream(ctx context.Context, r io.Reader, cache PositionCache, logge
 			}
 			continue
 		}
-		fix, active, err := ParseNMEA(line)
+		fix, active, err := parser.parse(line)
 		if err != nil {
 			parseErrs++
 			if opts.OnParseError != nil {
