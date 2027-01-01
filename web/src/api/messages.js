@@ -102,6 +102,19 @@ export function deleteMessageThread(kind, key) {
   return api.delete(`/messages/threads/${encodeURIComponent(kind)}/${encodeURIComponent(key)}`);
 }
 
+/** GET /api/messages/canned — `{ messages: string[] }`. */
+export function getCannedMessages() {
+  return api.get('/messages/canned');
+}
+
+/**
+ * PUT /api/messages/canned — replaces the whole list.
+ * @param {string[]} messages
+ */
+export function putCannedMessages(messages) {
+  return api.put('/messages/canned', { messages });
+}
+
 /**
  * POST /api/messages/{id}/read — 204.
  * @param {number} id

@@ -25,10 +25,11 @@
   //     via sessionStorage; suppressed when the thread is empty.
   //   - Send icon swaps to radio-tower.
 
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
   import { Icon } from '@chrissnell/chonky-ui';
   import { Platform } from '../../lib/platform.js';
   import CallsignAutocomplete from './CallsignAutocomplete.svelte';
+  import CannedMessages from './CannedMessages.svelte';
   import {
     messagesPreferencesState,
     DEFAULT_MAX_MESSAGE_TEXT,
@@ -110,6 +111,7 @@
   let containerEl = $state(null);
   let sending = $state(false);
   let banner = $state(null);
+  let cannedOpen = $state(false);
 
   const length = $derived((text || '').length);
   // Single-part fits in APRS_LIMIT verbatim; multi-part uses the smaller
@@ -223,6 +225,15 @@
   function onInput(e) {
     text = e.target.value;
     autoGrow();
+  }
+
+  // A picked message fills the box for review; Send still transmits it.
+  async function pickCanned(picked) {
+    text = picked;
+    cannedOpen = false;
+    await tick();
+    autoGrow();
+    textareaEl?.focus({ preventScroll: true });
   }
 
   function dismissBanner() {
@@ -344,6 +355,10 @@
     </div>
   {/if}
 
+  {#if cannedOpen}
+    <CannedMessages draft={text} onPick={pickCanned} onClose={() => (cannedOpen = false)} />
+  {/if}
+
   <div class="input-row">
     <textarea
       bind:this={textareaEl}
@@ -385,6 +400,15 @@
         <span class="sr-only" role="status" aria-live="polite">{counterAnnouncement}</span>
       </div>
       <div class="toolbar-right">
+        <button
+          type="button"
+          class="canned-toggle"
+          onclick={() => (cannedOpen = !cannedOpen)}
+          aria-expanded={cannedOpen}
+          data-testid="canned-toggle"
+        >
+          Canned
+        </button>
         <button
           type="button"
           class="send"
@@ -545,6 +569,22 @@
     align-items: center;
     justify-content: flex-end;
     flex: 0 0 auto;
+    gap: 10px;
+  }
+  .canned-toggle {
+    height: 32px;
+    padding: 0 12px;
+    border-radius: 999px;
+    border: 1px solid var(--color-border);
+    background: transparent;
+    color: var(--color-text-muted);
+    font-family: var(--font-mono);
+    font-size: 12px;
+    cursor: pointer;
+  }
+  .canned-toggle[aria-expanded='true'] {
+    border-color: var(--color-primary);
+    color: var(--color-primary);
   }
   .counter {
     font-size: 11px;

@@ -899,6 +899,14 @@ type MessagePreferences struct {
 	UpdatedAt              time.Time `json:"-"`
 }
 
+// CannedMessage is one operator-written message offered in the compose
+// bar's pick list. Position keeps the operator's order.
+type CannedMessage struct {
+	ID       uint32 `gorm:"primaryKey;autoIncrement" json:"-"`
+	Position int    `gorm:"not null;default:0" json:"-"`
+	Text     string `gorm:"size:200;not null" json:"text"`
+}
+
 // ConversationPrefs holds per-conversation overrides for one message
 // thread, keyed by (ThreadKind, ThreadKey) — the same identity the
 // Message rows carry. A row exists only when the operator has changed a

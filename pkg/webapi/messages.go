@@ -38,6 +38,8 @@ func (s *Server) registerMessages(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/messages/events", s.streamMessageEvents)
 	mux.HandleFunc("GET /api/messages/preferences", s.getMessagePreferences)
 	mux.HandleFunc("PUT /api/messages/preferences", s.putMessagePreferences)
+	mux.HandleFunc("GET /api/messages/canned", s.listCannedMessages)
+	mux.HandleFunc("PUT /api/messages/canned", s.putCannedMessages)
 	mux.HandleFunc("GET /api/messages/tactical", s.listTacticalCallsigns)
 	mux.HandleFunc("POST /api/messages/tactical", s.createTacticalCallsign)
 	mux.HandleFunc("PUT /api/messages/tactical/{id}", s.updateTacticalCallsign)
