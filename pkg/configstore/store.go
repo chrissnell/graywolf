@@ -141,6 +141,9 @@ func (s *Store) Migrate() error {
 	// by the time we get here. AutoMigrate only reshapes schema; it
 	// never inserts orphan references.
 	_ = s.db.Exec("PRAGMA foreign_keys = OFF").Error
+	// Checked before AutoMigrate creates it: the starter canned messages
+	// go in once, so deleting them all sticks.
+	newCanned := !s.db.Migrator().HasTable(&CannedMessage{})
 	if err := s.db.AutoMigrate(
 		&AudioDevice{},
 		&Channel{},
@@ -162,6 +165,7 @@ func (s *Store) Migrate() error {
 		&Message{},
 		&MessageCounter{},
 		&MessagePreferences{},
+		&CannedMessage{},
 		&ConversationPrefs{},
 		&TacticalCallsign{},
 		&BlockedCallsign{},
@@ -195,6 +199,11 @@ func (s *Store) Migrate() error {
 	// Idempotent: no-op once the row exists.
 	if err := s.seedMessagePreferences(context.Background()); err != nil {
 		return fmt.Errorf("seed message preferences: %w", err)
+	}
+	if newCanned {
+		if err := s.ReplaceCannedMessages(context.Background(), defaultCannedMessages); err != nil {
+			return fmt.Errorf("seed canned messages: %w", err)
+		}
 	}
 	// Seed the StationConfig singleton from legacy per-feature callsigns
 	// on first run. Idempotent: no-op once the row exists. See

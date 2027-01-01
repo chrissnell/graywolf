@@ -430,3 +430,11 @@ transmitted data stays unacknowledged, or buffered data cannot be sent
 because the peer advertises a zero window, allowing the existing client
 supervisor to reconnect. This is not an idle receive timeout; a silent
 receive-only link remains open. Other platforms retain the existing behavior.
+
+## Canned messages
+
+| Concern | File |
+|---|---|
+| Table, seed-once starters (seeded only when the table is first created, so deleting them all sticks) | `pkg/configstore/messages.go`, `pkg/configstore/store.go` |
+| `GET`/`PUT /api/messages/canned` (PUT replaces the whole list) | `pkg/webapi/canned_messages.go` |
+| Pick list in the compose bar (fills the box, never transmits) | `web/src/components/messages/CannedMessages.svelte` |

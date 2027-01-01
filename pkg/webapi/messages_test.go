@@ -795,6 +795,37 @@ func TestDeleteMessageThread_EmptyThreadStillNoContent(t *testing.T) {
 	}
 }
 
+func TestCannedMessages_RoundTrip(t *testing.T) {
+	_, mux, _ := newMessagesTestServer(t, &fakeMessagesSvc{})
+	do := func(method, body string) *httptest.ResponseRecorder {
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, httptest.NewRequest(method, "/api/messages/canned", strings.NewReader(body)))
+		return rec
+	}
+	if rec := do(http.MethodPut, `{"messages":[" 73 ","QSL thanks"]}`); rec.Code != http.StatusOK {
+		t.Fatalf("put: %d %s", rec.Code, rec.Body.String())
+	}
+	list := func() string {
+		var out bytes.Buffer
+		if err := json.Compact(&out, do(http.MethodGet, "").Body.Bytes()); err != nil {
+			t.Fatalf("compact: %v", err)
+		}
+		return out.String()
+	}
+	if got := list(); got != `{"messages":["73","QSL thanks"]}` {
+		t.Fatalf("get: %s", got)
+	}
+	if rec := do(http.MethodPut, `{"messages":["  "]}`); rec.Code != http.StatusBadRequest {
+		t.Fatalf("blank: expected 400, got %d", rec.Code)
+	}
+	if rec := do(http.MethodPut, `{"messages":[]}`); rec.Code != http.StatusOK {
+		t.Fatalf("clear: %d", rec.Code)
+	}
+	if got := list(); got != `{"messages":[]}` {
+		t.Fatalf("after clear: %s", got)
+	}
+}
+
 // --- POST /api/messages/{id}/read | /unread -------------------------------
 
 func TestMarkRead_204(t *testing.T) {

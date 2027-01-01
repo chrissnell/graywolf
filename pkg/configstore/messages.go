@@ -8,6 +8,42 @@ import (
 )
 
 // ---------------------------------------------------------------------------
+// CannedMessage
+// ---------------------------------------------------------------------------
+
+// defaultCannedMessages are the starters a station gets the first time.
+var defaultCannedMessages = []string{
+	"73",
+	"QSL, thanks. 73",
+	"Good morning! 73",
+	"Testing, please ack",
+	"Can't talk now, will reply later",
+}
+
+// ListCannedMessages returns the canned message texts in operator order.
+func (s *Store) ListCannedMessages(ctx context.Context) ([]string, error) {
+	texts := []string{}
+	err := s.db.WithContext(ctx).Model(&CannedMessage{}).
+		Order("position").Order("id").Pluck("text", &texts).Error
+	return texts, err
+}
+
+// ReplaceCannedMessages swaps the whole list for texts.
+func (s *Store) ReplaceCannedMessages(ctx context.Context, texts []string) error {
+	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := tx.Where("1 = 1").Delete(&CannedMessage{}).Error; err != nil {
+			return err
+		}
+		for i, t := range texts {
+			if err := tx.Create(&CannedMessage{Position: i, Text: t}).Error; err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
+// ---------------------------------------------------------------------------
 // MessagePreferences (singleton)
 // ---------------------------------------------------------------------------
 

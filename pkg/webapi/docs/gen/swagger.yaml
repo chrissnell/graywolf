@@ -985,6 +985,13 @@ definitions:
       reason:
         type: string
     type: object
+  dto.CannedMessages:
+    properties:
+      messages:
+        items:
+          type: string
+        type: array
+    type: object
   dto.Catalog:
     properties:
       countries:
@@ -6525,6 +6532,56 @@ paths:
       security:
         - CookieAuth: []
       summary: Update a blocked call sign
+      tags:
+        - messages
+  /messages/canned:
+    get:
+      operationId: listCannedMessages
+      produces:
+        - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.CannedMessages'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/webtypes.ErrorResponse'
+      security:
+        - CookieAuth: []
+      summary: List canned messages
+      tags:
+        - messages
+    put:
+      consumes:
+        - application/json
+      operationId: putCannedMessages
+      parameters:
+        - description: Whole list, in display order
+          in: body
+          name: body
+          required: true
+          schema:
+            $ref: '#/definitions/dto.CannedMessages'
+      produces:
+        - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.CannedMessages'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/webtypes.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/webtypes.ErrorResponse'
+      security:
+        - CookieAuth: []
+      summary: Replace canned messages
       tags:
         - messages
   /messages/config:

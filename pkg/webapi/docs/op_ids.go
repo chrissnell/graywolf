@@ -253,6 +253,8 @@ const (
 	OpStreamMessageEvents     = "streamMessageEvents"
 	OpGetMessagePreferences   = "getMessagePreferences"
 	OpPutMessagePreferences   = "putMessagePreferences"
+	OpListCannedMessages      = "listCannedMessages"
+	OpPutCannedMessages       = "putCannedMessages"
 	OpListTacticalCallsigns   = "listTacticalCallsigns"
 	OpCreateTacticalCallsign  = "createTacticalCallsign"
 	OpUpdateTacticalCallsign  = "updateTacticalCallsign"
