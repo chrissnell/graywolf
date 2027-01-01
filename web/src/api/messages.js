@@ -103,6 +103,16 @@ export function deleteMessageThread(kind, key) {
 }
 
 /**
+ * POST /api/messages/threads/{kind}/{key}/read — marks every message in
+ * a thread read (204).
+ * @param {string} kind  'dm' | 'tactical'
+ * @param {string} key   peer callsign (DM) or tactical label
+ */
+export function markThreadRead(kind, key) {
+  return api.post(`/messages/threads/${encodeURIComponent(kind)}/${encodeURIComponent(key)}/read`);
+}
+
+/**
  * POST /api/messages/{id}/read — 204.
  * @param {number} id
  */

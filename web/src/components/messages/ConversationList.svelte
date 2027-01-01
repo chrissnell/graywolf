@@ -35,7 +35,7 @@
   // up exactly on the row's vertical centerline.
   import { push } from 'svelte-spa-router';
   import { messages } from '../../lib/messagesStore.svelte.js';
-  import { deleteMessageThread, deleteTactical } from '../../api/messages.js';
+  import { deleteMessageThread, deleteTactical, markThreadRead } from '../../api/messages.js';
   import { refreshNow } from '../../lib/messagesTransport.js';
   import { toasts } from '../../lib/stores.js';
   import ConversationRow from './ConversationRow.svelte';
@@ -250,6 +250,30 @@
   });
   const canDelete = $derived(deleteTargets.length > 0);
 
+  // Mark-read takes the same targets as Delete: the checked threads, else
+  // the open one. Only those with something unread count.
+  const readTargets = $derived(
+    deleteTargets.filter((t) => messages.conversations.get(t.threadId)?.unreadCount > 0),
+  );
+
+  // Optimistic like the chat window's mark-read (no SSE event for it);
+  // restore the count for any thread whose request fails.
+  async function markTargetsRead() {
+    const targets = readTargets.map((t) => ({
+      ...t, n: messages.conversations.get(t.threadId).unreadCount,
+    }));
+    for (const t of targets) messages.adjustUnread(t.threadId, -t.n);
+    messages.clearSelection();
+    const results = await Promise.allSettled(targets.map((t) => markThreadRead(t.kind, t.key)));
+    results.forEach((r, i) => {
+      if (r.status !== 'rejected') return;
+      const t = targets[i];
+      messages.adjustUnread(t.threadId, t.n);
+      toasts.error(`Mark read failed - ${t.key}: ${r.reason?.message ?? 'failed'}`);
+    });
+    refreshNow();
+  }
+
   function openDeleteConfirm() {
     if (!canDelete) return;
     confirmOpen = true;
@@ -355,6 +379,17 @@
           </button>
         {/each}
       </div>
+      <button
+        type="button"
+        class="new-btn read-btn"
+        onclick={markTargetsRead}
+        disabled={readTargets.length === 0}
+        aria-label="Mark read"
+        title="Mark the selected or open conversation read"
+        data-testid="mark-read-btn"
+      >
+        <Icon name="check-check" size="sm" />
+      </button>
       <button
         type="button"
         class="delete-pill"
@@ -568,7 +603,7 @@
   .pill {
     font-family: var(--font-mono);
     font-size: 11px;
-    padding: 4px 10px;
+    padding: 4px 7px;
     border-radius: 999px;
     background: transparent;
     color: var(--color-text-muted);
@@ -637,6 +672,10 @@
     background: var(--color-surface-raised);
     color: var(--color-primary);
     border-color: var(--color-border);
+  }
+  .read-btn:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
   }
   .new-btn:focus-visible {
     outline: 2px solid var(--color-primary);

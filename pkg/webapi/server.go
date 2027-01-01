@@ -162,6 +162,7 @@ type MessagesService interface {
 	SoftDeleteThread(ctx context.Context, kind, key string) (int, error)
 	MarkRead(ctx context.Context, id uint64) error
 	MarkUnread(ctx context.Context, id uint64) error
+	MarkThreadRead(ctx context.Context, kind, key string) error
 	ReloadTacticalCallsigns(ctx context.Context) error
 	ReloadBlockedCallsigns(ctx context.Context) error
 	ReloadPreferences(ctx context.Context) error

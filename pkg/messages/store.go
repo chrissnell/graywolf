@@ -455,6 +455,19 @@ func (s *Store) MarkRead(ctx context.Context, id uint64) error {
 		Where("id = ?", id).Update("unread", false).Error
 }
 
+// MarkThreadRead clears Unread on every unread row of the (kind, key)
+// thread, however far back it goes. Empty kind or key is a no-op.
+func (s *Store) MarkThreadRead(ctx context.Context, kind, key string) error {
+	kind = strings.ToLower(strings.TrimSpace(kind))
+	key = strings.ToUpper(strings.TrimSpace(key))
+	if kind == "" || key == "" {
+		return nil
+	}
+	return s.db.WithContext(ctx).Model(&configstore.Message{}).
+		Where("thread_kind = ? AND thread_key = ? AND unread = ?", kind, key, true).
+		Update("unread", false).Error
+}
+
 // MarkUnread sets Unread on the row.
 func (s *Store) MarkUnread(ctx context.Context, id uint64) error {
 	return s.db.WithContext(ctx).Model(&configstore.Message{}).
