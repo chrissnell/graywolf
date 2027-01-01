@@ -35,6 +35,7 @@ type fakeMessagesSvc struct {
 	softDeleteFn       func(ctx context.Context, id uint64) error
 	softDeleteThreadFn func(ctx context.Context, kind, key string) (int, error)
 	markReadFn         func(ctx context.Context, id uint64) error
+	markThreadReadFn   func(ctx context.Context, kind, key string) error
 	markUnreadFn       func(ctx context.Context, id uint64) error
 	reloadTacticalFn   func(ctx context.Context) error
 	reloadBlockedFn    func(ctx context.Context) error
@@ -65,6 +66,12 @@ func (f *fakeMessagesSvc) SoftDeleteThread(ctx context.Context, kind, key string
 		return f.softDeleteThreadFn(ctx, kind, key)
 	}
 	return 0, nil
+}
+func (f *fakeMessagesSvc) MarkThreadRead(ctx context.Context, kind, key string) error {
+	if f.markThreadReadFn != nil {
+		return f.markThreadReadFn(ctx, kind, key)
+	}
+	return nil
 }
 func (f *fakeMessagesSvc) MarkRead(ctx context.Context, id uint64) error {
 	if f.markReadFn != nil {
@@ -792,6 +799,26 @@ func TestDeleteMessageThread_EmptyThreadStillNoContent(t *testing.T) {
 	mux.ServeHTTP(rec, req)
 	if rec.Code != http.StatusNoContent {
 		t.Fatalf("expected 204, got %d: %s", rec.Code, rec.Body.String())
+	}
+}
+
+func TestMarkThreadRead_204(t *testing.T) {
+	var got string
+	svc := &fakeMessagesSvc{
+		markThreadReadFn: func(ctx context.Context, kind, key string) error {
+			got = kind + ":" + key
+			return nil
+		},
+	}
+	_, mux, _ := newMessagesTestServer(t, svc)
+	req := httptest.NewRequest(http.MethodPost, "/api/messages/threads/dm/ota/read", nil)
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, req)
+	if rec.Code != http.StatusNoContent {
+		t.Fatalf("expected 204, got %d: %s", rec.Code, rec.Body.String())
+	}
+	if got != "dm:OTA" {
+		t.Errorf("unexpected call: %q", got)
 	}
 }
 

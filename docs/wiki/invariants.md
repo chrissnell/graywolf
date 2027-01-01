@@ -2107,6 +2107,13 @@ it from `bubbleByEl`; otherwise every thread switch leaves the old
 thread's detached bubbles in the map and re-observed on each
 `rebuildIO()`.
 
+The conversation list's mark-read button (`ConversationList.svelte`,
+`markTargetsRead`) clears whole threads with
+`POST /api/messages/threads/{kind}/{key}/read` and follows the same rule.
+The chat window only loads the newest 200 rows and only marks bubbles
+that are scrolled into view, so this endpoint is the one way to clear a
+large backlog.
+
 *Why:* `messages.Service.MarkRead` is plain REST and publishes no event,
 so an unread badge that waits on the poll lags up to 30s behind what the
 operator already read. Any future unread surface should follow the same pattern:

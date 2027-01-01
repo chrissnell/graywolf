@@ -965,3 +965,26 @@ func TestTacticalCallsignCRUD(t *testing.T) {
 		t.Errorf("expected nil after delete got %+v", gone)
 	}
 }
+
+func TestMarkThreadRead(t *testing.T) {
+	ctx := context.Background()
+	store, _ := newTestStore(t)
+	for _, from := range []string{"W1ABC", "W1ABC", "K9XYZ"} {
+		m := seedMsg("in", "K0ABC", from, "K0ABC", "hi", "")
+		m.ThreadKind = ThreadKindDM
+		m.Unread = true
+		if err := store.Insert(ctx, m); err != nil {
+			t.Fatalf("Insert: %v", err)
+		}
+	}
+	if err := store.MarkThreadRead(ctx, ThreadKindDM, "w1abc"); err != nil {
+		t.Fatalf("MarkThreadRead: %v", err)
+	}
+	left, _, err := store.List(ctx, Filter{UnreadOnly: true})
+	if err != nil {
+		t.Fatalf("List: %v", err)
+	}
+	if len(left) != 1 || left[0].ThreadKey != "K9XYZ" {
+		t.Fatalf("expected only the K9XYZ row unread, got %+v", left)
+	}
+}
